@@ -39,8 +39,8 @@ const rows = ref([])
 const loadModules = async () => {
   const { data, error } = await supabase
     .from('modules')
-    .select('id,code,name,color')
-    .order('name', { ascending: true })
+    .select('id,code,name:title,color')
+    .order('title', { ascending: true })
   if (!error && data) rows.value = data
 }
 

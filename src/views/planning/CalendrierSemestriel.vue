@@ -9,7 +9,7 @@
         <Panel header="Filtres">
           <div class="flex flex-column gap-2">
             <Dropdown ariaLabel="Année académique" :options="years" v-model="year" placeholder="Année académique" class="w-full" />
-            <Dropdown ariaLabel="Semestre" :options="semesters" v-model="semester" optionLabel="name" placeholder="Semestre" class="w-full" />
+            <Dropdown ariaLabel="Semestre" :options="semesters" v-model="semester" optionLabel="name" optionValue="id" placeholder="Semestre" class="w-full" />
             <Button label="Rafraîchir" @click="refresh" />
           </div>
         </Panel>

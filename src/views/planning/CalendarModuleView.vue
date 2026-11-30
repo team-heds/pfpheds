@@ -8,12 +8,12 @@
         <li><strong>Code</strong>: {{ module?.code || '—' }}</li>
         <li><strong>Couleur</strong>: <span :style="{ background: module?.color || '#eee', padding: '0 .5rem' }">{{ module?.color || '—' }}</span></li>
         <li><strong>Description</strong>: {{ module?.description || '—' }}</li>
-        <li><strong>Syllabus</strong>: <a v-if="module?.syllabus_url" :href="module.syllabus_url" target="_blank">Ouvrir</a><span v-else>—</span></li>
       </ul>
     </Panel>
 
     <Panel class="mt-3" header="Cours du module">
       <DataTable :value="courses" size="small">
+        <template #empty>Aucun cours rattaché à ce module.</template>
         <Column field="name" header="Nom" />
         <Column header="Semaine">
           <template #body="{ data }">{{ data.schedule?.week || '—' }}</template>

@@ -8,7 +8,6 @@
         <div class="col-12 md:col-3"><InputText aria-label="Code (ex: MOD-A)" class="w-full" v-model="draft.code" placeholder="Code (ex: MOD-A)" /></div>
         <div class="col-12 md:col-3"><InputText aria-label="Nom" class="w-full" v-model="draft.name" placeholder="Nom" /></div>
         <div class="col-12 md:col-3"><InputText aria-label="Couleur" class="w-full" v-model="draft.color" placeholder="# Couleur" /></div>
-        <div class="col-12 md:col-3"><InputText aria-label="URL Syllabus" class="w-full" v-model="draft.syllabus_url" placeholder="URL Syllabus" /></div>
         <div class="col-12"><Button size="small" label="Créer" icon="pi pi-plus" @click="createModule" /></div>
       </div>
     </Panel>
@@ -51,7 +50,7 @@ const router = useRouter()
 const go = (p) => router.push(p)
 
 const rows = ref([])
-const draft = ref({ code: '', name: '', color: '', syllabus_url: '' })
+const draft = ref({ code: '', name: '', color: '' })
 const store = useModulesStore()
 
 const load = async () => {
@@ -60,9 +59,10 @@ const load = async () => {
 
 const createModule = async () => {
   if (!canEditCalendar.value || !draft.value.name) return
+  if (!draft.value.code) return
   const created = await store.createOne({ ...draft.value })
   if (created) {
-    draft.value = { code: '', name: '', color: '', syllabus_url: '' }
+    draft.value = { code: '', name: '', color: '' }
     await load()
   }
 }

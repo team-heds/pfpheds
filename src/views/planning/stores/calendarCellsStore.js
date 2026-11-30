@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/supabase.js'
+import { isLinkedModuleId } from '@/views/planning/moduleLink.js'
 
 export const useCalendarCellsStore = defineStore('calendarCellsStore', () => {
   const items = ref([])
@@ -34,6 +35,7 @@ export const useCalendarCellsStore = defineStore('calendarCellsStore', () => {
   }
 
   const fetchByModule = async (moduleId) => {
+    if (!isLinkedModuleId(moduleId)) return []
     loading.value = true
     error.value = null
     const { data, error: err } = await supabase

@@ -5,7 +5,6 @@
     <Panel header="Informations du cours">
       <ul class="m-0 pl-3">
         <li><strong>Nom</strong>: {{ course?.name || '—' }}</li>
-        <li><strong>Module</strong>: {{ course?.modules?.name || '—' }}</li>
         <li><strong>Durée</strong>: {{ course?.duration_hours || '—' }}</li>
         <li><strong>Semaine</strong>: {{ course?.schedule?.week || '—' }}</li>
       </ul>

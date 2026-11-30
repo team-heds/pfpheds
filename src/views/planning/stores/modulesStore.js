@@ -2,8 +2,11 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/supabase.js'
 
+// La colonne s'appelle `title` ; ces écrans la lisent sous le nom `name`.
 // Ces écrans sont publics : les visiteurs n'ont pas accès aux noms et e-mails des responsables.
-const PUBLIC_MODULE_COLUMNS = 'id,code,short_code,number,title,color,description,year,credits,heures_contact,track_id,created_at,updated_at'
+const PUBLIC_MODULE_COLUMNS = 'id,code,short_code,number,name:title,color,description,year,credits,heures_contact,track_id,created_at,updated_at'
+
+const toRow = ({ name, ...payload }) => (name === undefined ? payload : { ...payload, title: name })
 
 export const useModulesStore = defineStore('modulesStore', () => {
   const items = ref([])
@@ -16,7 +19,7 @@ export const useModulesStore = defineStore('modulesStore', () => {
     const { data, error: err } = await supabase
       .from('modules')
       .select(PUBLIC_MODULE_COLUMNS)
-      .order('name', { ascending: true })
+      .order('title', { ascending: true })
     if (err) error.value = err.message
     else items.value = data || []
     loading.value = false
@@ -36,8 +39,8 @@ export const useModulesStore = defineStore('modulesStore', () => {
   const createOne = async (payload) => {
     const { data, error: err } = await supabase
       .from('modules')
-      .insert(payload)
-      .select('*')
+      .insert(toRow(payload))
+      .select(PUBLIC_MODULE_COLUMNS)
       .single()
     if (err) throw err
     items.value.push(data)
@@ -47,9 +50,9 @@ export const useModulesStore = defineStore('modulesStore', () => {
   const updateOne = async (id, payload) => {
     const { data, error: err } = await supabase
       .from('modules')
-      .update(payload)
+      .update(toRow(payload))
       .eq('id', id)
-      .select('*')
+      .select(PUBLIC_MODULE_COLUMNS)
       .single()
     if (err) throw err
     const idx = items.value.findIndex(s => s.id === id)
