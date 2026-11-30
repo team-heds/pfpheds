@@ -7,23 +7,31 @@
  * bord et laisse une bande vide sous la barre d'onglets. En application installée,
  * l'application occupe tout l'écran : on prend donc la hauteur de l'écran.
  *
+ * Le document (`html`, `body`) prend la même hauteur : iOS ne peint rien au-delà, et une
+ * coque plus haute que lui avait le bas de sa barre d'onglets coupé.
+ *
  * Seulement pour l'application installée sur iPhone ou iPad (`navigator.standalone`) :
  * sur Android, `screen.height` compte aussi la barre de navigation du système.
  */
+// Plus grande barre d'état connue : environ 62 px. Au-delà, la fenêtre est vraiment plus
+// petite que l'écran (fenêtres côte à côte sur iPad).
+const MAX_STATUS_BAR = 100
+
+function orientedScreenHeight(win) {
+  const { screen } = win
+  if (!screen?.width || !screen?.height || !win.innerHeight) return null
+  const landscape = Number(win.innerWidth) > Number(win.innerHeight)
+  return landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)
+}
+
 export function standaloneScreenHeight(win) {
   if (!win || win.navigator?.standalone !== true) return null
-  const { screen } = win
-  const width = Number(win.innerWidth) || 0
-  const height = Number(win.innerHeight) || 0
-  if (!screen?.width || !screen?.height || !height) return null
-
-  const landscape = width > height
-  const screenHeight = landscape
-    ? Math.min(screen.width, screen.height)
-    : Math.max(screen.width, screen.height)
+  const screenHeight = orientedScreenHeight(win)
+  if (!screenHeight) return null
 
   // Rien à corriger quand la fenêtre annonce déjà toute la hauteur de l'écran.
-  return screenHeight > height + 1 ? screenHeight : null
+  const gap = screenHeight - Number(win.innerHeight)
+  return gap > 1 && gap <= MAX_STATUS_BAR ? screenHeight : null
 }
 
 /**
@@ -37,9 +45,14 @@ export function installStandaloneViewportFix(win = typeof window !== 'undefined'
   const root = doc.documentElement
   const diagnostic = /[?&]diagnostic-ecran\b/.test(win.location?.search || '')
   let panel = null
+  let applied = null
 
   const apply = () => {
+    // Une fois le document agrandi, iOS peut annoncer la bonne hauteur : on garde alors la
+    // correction, sinon le document rétrécirait et le défaut reviendrait aussitôt.
     const height = standaloneScreenHeight(win)
+      ?? (applied && applied === orientedScreenHeight(win) ? applied : null)
+    applied = height
     if (height) root.style.setProperty('--app-height', `${height}px`)
     else root.style.removeProperty('--app-height')
 
@@ -62,6 +75,7 @@ export function installStandaloneViewportFix(win = typeof window !== 'undefined'
       `zone visible : ${Math.round(win.visualViewport?.height || 0)}`,
       `zones sûres : haut ${styles?.paddingTop} / bas ${styles?.paddingBottom}`,
       `hauteur appliquée : ${height ? `${height}px` : 'aucune'}`,
+      `document : ${doc.documentElement.scrollHeight} px`,
       `coque : ${shell ? Math.round(shell.getBoundingClientRect().bottom) : '?'} px (bas)`,
     ].join('\n')
     probe.remove()

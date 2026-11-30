@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { installStandaloneViewportFix, standaloneScreenHeight } from '@/mobile/shell/standaloneViewport'
 
 const fakeWindow = ({ standalone = true, innerWidth = 375, innerHeight = 768, screen = { width: 375, height: 812 } } = {}) => ({
@@ -22,6 +24,17 @@ describe('hauteur de l’application installée sur iPhone', () => {
     expect(standaloneScreenHeight({ ...fakeWindow(), navigator: {} })).toBeNull()
   })
 
+  it('ne change rien quand la fenêtre est réellement plus petite (iPad côte à côte)', () => {
+    expect(standaloneScreenHeight(fakeWindow({ innerHeight: 500, screen: { width: 1024, height: 1366 } }))).toBeNull()
+  })
+
+  it('donne la même hauteur au document et à la coque', () => {
+    const app = readFileSync(path.resolve(__dirname, '../../src/App.vue'), 'utf8')
+    const root = app.slice(app.indexOf(':global(html),'), app.indexOf('/* Conteneur des cercles */'))
+    expect(root).toContain('height: var(--app-height, 100dvh);')
+    expect(app.match(/height: var\(--app-height, 100dvh\);/g)).toHaveLength(3)
+  })
+
   it('prend le petit côté de l’écran en paysage', () => {
     expect(standaloneScreenHeight(fakeWindow({ innerWidth: 812, innerHeight: 340 }))).toBe(375)
   })
@@ -43,7 +56,14 @@ describe('hauteur de l’application installée sur iPhone', () => {
     const remove = installStandaloneViewportFix(win, doc)
     expect(props.get('--app-height')).toBe('812px')
 
+    // iOS annonce la bonne hauteur une fois le document agrandi : la correction reste.
     win.innerHeight = 812
+    listeners.get('resize')()
+    expect(props.get('--app-height')).toBe('812px')
+
+    // Rotation : la hauteur du portrait ne s'applique plus.
+    win.innerWidth = 812
+    win.innerHeight = 375
     listeners.get('resize')()
     expect(props.has('--app-height')).toBe(false)
 

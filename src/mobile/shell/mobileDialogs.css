@@ -4,6 +4,7 @@
    Limité à html.m-app (application mobile active, sous 768 px). */
 
 html.m-app .p-dialog-mask {
+  height: var(--app-height, 100%) !important;
   align-items: flex-end !important;
   justify-content: stretch !important;
   padding: 0 !important;
