@@ -143,7 +143,7 @@ Vues principales:
 - `apps/tasklist/Index.vue`
 - `apps/files/FilesView.vue`
 - `apps/mail/Index.vue`
-- `apps/notes/NotesWorkspaceView.vue`
+- `apps/notes/NotesWorkspaceView.vue` (conservée, mais `/notes` redirige vers `/outils`)
 - `apps/events/EventManagementView.vue`
 - `apps/tools/ToolsView.vue`
 - `apps/tools/ChatBotView.vue`

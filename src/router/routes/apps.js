@@ -13,7 +13,8 @@ export default [
   { path: '/chat', redirect: '/feed' },
   { path: '/files', redirect: '/feed' },
   { path: '/mail', redirect: '/feed' },
-  { path: '/notes', component: () => import('@/views/apps/notes/NotesWorkspaceView.vue'), name: 'NotesWorkspaceView', meta: { requiresAuth: true, title: 'Notes' } },
+  // Les notes dépendent d'une session Firebase que l'application n'ouvre plus.
+  { path: '/notes', redirect: '/outils' },
   // Scan d'un QR code de la plateforme (présence à un événement). Le lien du QR mène ici :
   // sans session, on passe par la connexion puis on revient valider le code.
   { path: '/scan', component: () => import('@/views/apps/scan/ScanCodeView.vue'), name: 'ScanCode', beforeEnter: featureGuard('eventCheckin'), meta: { requiresAuth: true, loginRedirect: true, mobileImmersive: true, title: 'Présences' } },

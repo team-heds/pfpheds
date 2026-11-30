@@ -50,9 +50,10 @@ describe('Mobile navigation hub destinations', () => {
 
   it('gives an authenticated student real study links without administrative destinations', () => {
     const destinations = getNavigationDestinations(context(makeRouter()))
-    expect(destinations.map(item => item.key)).toEqual(expect.arrayContaining(['votation', 'institutions', 'documents', 'map', 'events', 'profile', 'notes', 'tools']))
+    expect(destinations.map(item => item.key)).toEqual(expect.arrayContaining(['votation', 'institutions', 'documents', 'map', 'events', 'profile', 'tools']))
     expect(destinations.some(item => item.section === 'administration')).toBe(false)
     expect(destinations.find(item => item.key === 'profile').to).toBe('/profile/student-test')
+    expect(destinations.some(item => item.key === 'notes')).toBe(false)
     expect(destinations.some(item => item.key === 'games')).toBe(false)
   })
 
