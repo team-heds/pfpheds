@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/supabase.js'
+import { isLinkedModuleId } from '@/views/planning/moduleLink.js'
 
 export const useCoursesStore = defineStore('coursesStore', () => {
   const items = ref([])
@@ -12,7 +13,7 @@ export const useCoursesStore = defineStore('coursesStore', () => {
     error.value = null
     const { data, error: err } = await supabase
       .from('courses')
-      .select('*, modules(id, name, code)')
+      .select('*')
       .order('name', { ascending: true })
     if (err) error.value = err.message
     else items.value = data || []
@@ -21,11 +22,12 @@ export const useCoursesStore = defineStore('coursesStore', () => {
   }
 
   const fetchByModule = async (moduleId) => {
+    if (!isLinkedModuleId(moduleId)) return []
     loading.value = true
     error.value = null
     const { data, error: err } = await supabase
       .from('courses')
-      .select('*, modules(id, name, code)')
+      .select('*')
       .eq('module_id', moduleId)
       .order('name', { ascending: true })
     if (err) error.value = err.message
@@ -36,7 +38,7 @@ export const useCoursesStore = defineStore('coursesStore', () => {
   const getById = async (id) => {
     const { data, error: err } = await supabase
       .from('courses')
-      .select('*, modules(id, name, code)')
+      .select('*')
       .eq('id', id)
       .single()
     if (err) throw err

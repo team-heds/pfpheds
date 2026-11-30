@@ -11,7 +11,6 @@
             <Dropdown ariaLabel="Choisir un module" class="w-full" :options="modules" v-model="moduleId" optionLabel="name" optionValue="id" placeholder="Choisir un module" />
             <InputText aria-label="Couleur" class="w-full" v-model="moduleMeta.color" placeholder="# Couleur" />
             <Textarea aria-label="Description" class="w-full" v-model="moduleMeta.description" placeholder="Description" rows="3" />
-            <InputText aria-label="URL Syllabus" class="w-full" v-model="moduleMeta.syllabus_url" placeholder="URL Syllabus" />
             <Button label="Enregistrer meta" icon="pi pi-save" @click="saveModuleMeta" />
           </div>
         </Panel>
@@ -64,12 +63,9 @@ import { useRoute } from 'vue-router'
 import { useModulesStore } from '@/views/planning/stores/modulesStore.js'
 import { useCoursesStore } from '@/views/planning/stores/coursesStore.js'
 
-const modules = ref([
-  { id: 'mod-a', name: 'Module A' },
-  { id: 'mod-b', name: 'Module B' },
-])
+const modules = ref([])
 const moduleId = ref()
-const moduleMeta = ref({ color: '', description: '', syllabus_url: '' })
+const moduleMeta = ref({ color: '', description: '' })
 const rows = ref([]) // { id?, week?, name }
 
 const route = useRoute()
@@ -84,13 +80,12 @@ const loadModules = async () => {
 const loadIfParam = async () => {
   const pid = route.params.moduleId
   if (pid) {
-    moduleId.value = pid
+    moduleId.value = Number(pid) || pid
     try {
       const mod = await modulesStore.getById(pid)
       moduleMeta.value = {
         color: mod?.color || '',
-        description: mod?.description || '',
-        syllabus_url: mod?.syllabus_url || ''
+        description: mod?.description || ''
       }
     } catch (e) {
       console.warn('Impossible de charger le module', e)
