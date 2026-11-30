@@ -4,7 +4,7 @@
       <div class="flex align-items-start justify-content-between flex-wrap gap-2">
         <div>
           <div class="text-900 font-semibold text-xl mb-2">Table des matières</div>
-          <div class="text-600">Choisis une section pour commencer. Chaque étape contient du contenu “fake” pour tester l’UX.</div>
+          <div class="text-600">Choisis une section pour commencer. Chaque étape propose un contenu d’exemple.</div>
         </div>
 
         <div class="flex align-items-center gap-2 flex-wrap">
@@ -128,7 +128,7 @@ const items = [
     label: 'QCM évaluatif',
     to: '/capsules-insuffisance-renale/qcm-evaluatif',
     duration: '5–7 min',
-    desc: 'QCM “fake” pour tester l’ergonomie du quiz.',
+    desc: 'QCM d’exemple.',
   },
 ]
 

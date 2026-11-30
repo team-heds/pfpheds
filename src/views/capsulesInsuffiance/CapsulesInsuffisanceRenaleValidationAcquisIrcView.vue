@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="Validations des acquis IRC"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">Validations des acquis IRC</span>
@@ -22,16 +22,17 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">Validations des acquis IRC</div>
       <div class="text-600 mb-4">
-        Validation (fake) orientée suivi long terme: prévention, complications, messages d’éducation.
+        Validation orientée suivi long terme: prévention, complications, messages d’éducation.
       </div>
 
       <div class="grid">
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Checklist (fake)</div>
+            <div class="text-900 font-medium mb-2">Checklist</div>
             <ul class="m-0 pl-3 text-700">
               <li>Je peux citer 3 complications possibles.</li>
               <li>Je sais quels paramètres suivre (DFG, albuminurie…).</li>
@@ -43,7 +44,7 @@
 
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Cas de validation (fake)</div>
+            <div class="text-900 font-medium mb-2">Cas de validation</div>
             <div class="text-700 mb-2">
               Patiente 58 ans, DFG 38, HTA, œdèmes discrets.
             </div>
@@ -56,7 +57,7 @@
 
         <div class="col-12">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Barème (fake)</div>
+            <div class="text-900 font-medium mb-2">Barème</div>
             <div class="text-700">
               <div class="mb-2">0–2: à revoir</div>
               <div class="mb-2">3: ok</div>
@@ -75,6 +76,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'

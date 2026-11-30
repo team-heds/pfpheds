@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="Anatomie et physiologie"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">Anatomie et physiologie</span>
@@ -22,6 +22,7 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">Anatomie et physiologie</div>
       <div class="text-600 mb-4">
@@ -42,7 +43,7 @@
 
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Le néphron (fake)</div>
+            <div class="text-900 font-medium mb-2">Le néphron</div>
             <div class="text-700">
               <div class="mb-2"><span class="text-900">1.</span> Glomérule: filtration</div>
               <div class="mb-2"><span class="text-900">2.</span> Tubule proximal: réabsorption massive</div>
@@ -54,7 +55,7 @@
 
         <div class="col-12">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Mini tableau (fake)</div>
+            <div class="text-900 font-medium mb-2">Mini tableau</div>
             <div class="overflow-x-auto">
               <table class="w-full">
                 <thead>
@@ -88,7 +89,7 @@
 
         <div class="col-12">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Check rapide (fake)</div>
+            <div class="text-900 font-medium mb-2">Check rapide</div>
             <div class="text-700 mb-2">Quel segment est le plus lié à la concentration des urines ?</div>
             <ul class="m-0 pl-3 text-700">
               <li>Anse de Henle</li>
@@ -108,6 +109,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'
