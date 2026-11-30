@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="Comprendre IRA et IRC"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">Comprendre IRA et IRC</span>
@@ -22,10 +22,11 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">Comprendre IRA et IRC</div>
       <div class="text-600 mb-4">
-        Ici on pose les définitions (fake) et on compare rapidement IRA vs IRC pour guider le raisonnement.
+        Ici on pose les définitions et on compare rapidement IRA vs IRC pour guider le raisonnement.
       </div>
 
       <div class="grid">
@@ -44,7 +45,7 @@
           <div class="grid">
             <div class="col-12 md:col-6">
               <div id="defs-ira" class="surface-card border-1 surface-border border-round p-3">
-                <div class="text-900 font-medium mb-2">IRA (fake)</div>
+                <div class="text-900 font-medium mb-2">IRA</div>
                 <div class="text-700 mb-2">Altération rapide de la fonction rénale (heures → jours).</div>
                 <ul class="m-0 pl-3 text-700">
                   <li>Souvent réversible si cause traitée.</li>
@@ -56,11 +57,11 @@
 
             <div class="col-12 md:col-6">
               <div id="defs-irc" class="surface-card border-1 surface-border border-round p-3">
-                <div class="text-900 font-medium mb-2">IRC (fake)</div>
+                <div class="text-900 font-medium mb-2">IRC</div>
                 <div class="text-700 mb-2">Altération progressive (mois → années).</div>
                 <ul class="m-0 pl-3 text-700">
                   <li>Souvent associée à HTA/diabète (exemples).</li>
-                  <li>Complications: anémie, troubles minéraux-osseux (fake).</li>
+                  <li>Complications: anémie, troubles minéraux-osseux.</li>
                   <li>Suivi: DFG, albuminurie, facteurs CV.</li>
                 </ul>
               </div>
@@ -102,7 +103,7 @@
 
             <div class="col-12">
               <div id="mini-cas" class="surface-card border-1 surface-border border-round p-3">
-                <div class="text-900 font-medium mb-2">Mini-cas (fake)</div>
+                <div class="text-900 font-medium mb-2">Mini-cas</div>
                 <div class="text-700 mb-2">
                   Créatinine: 80 → 190 µmol/L en 3 jours, diarrhées, TA basse.
                 </div>
@@ -125,6 +126,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'

@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="QCM évaluatif"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">QCM évaluatif</span>
@@ -22,10 +22,11 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">QCM évaluatif</div>
       <div class="text-600 mb-4">
-        QCM (fake) pour tester l’ergonomie. Plus tard, on le rendra interactif.
+        QCM d’exemple, pas encore interactif.
       </div>
 
       <div class="surface-card border-1 surface-border border-round p-3 mb-3">
@@ -36,7 +37,7 @@
           <li>une altération sur plusieurs années</li>
           <li>toujours irréversible</li>
         </ol>
-        <div class="mt-2 text-600 text-sm">Réponse attendue (fake): 1</div>
+        <div class="mt-2 text-600 text-sm">Réponse attendue: 1</div>
       </div>
 
       <div class="surface-card border-1 surface-border border-round p-3 mb-3">
@@ -47,7 +48,7 @@
           <li>Soif modérée isolée</li>
           <li>DFG stable</li>
         </ol>
-        <div class="mt-2 text-600 text-sm">Réponse attendue (fake): 1</div>
+        <div class="mt-2 text-600 text-sm">Réponse attendue: 1</div>
       </div>
 
       <div class="surface-card border-1 surface-border border-round p-3 mb-3">
@@ -58,7 +59,7 @@
           <li>Déshydratation</li>
           <li>HTA chronique isolée</li>
         </ol>
-        <div class="mt-2 text-600 text-sm">Réponse attendue (fake): 1</div>
+        <div class="mt-2 text-600 text-sm">Réponse attendue: 1</div>
       </div>
 
       <div class="surface-card border-1 surface-border border-round p-3">
@@ -69,7 +70,7 @@
           <li>Traiter en urgence une déshydratation aiguë uniquement</li>
           <li>Ne plus surveiller la tension</li>
         </ol>
-        <div class="mt-2 text-600 text-sm">Réponse attendue (fake): 1</div>
+        <div class="mt-2 text-600 text-sm">Réponse attendue: 1</div>
       </div>
     </div>
 
@@ -81,6 +82,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'

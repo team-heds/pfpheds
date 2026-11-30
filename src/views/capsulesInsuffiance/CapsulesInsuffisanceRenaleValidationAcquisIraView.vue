@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="Validations des acquis IRA"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">Validations des acquis IRA</span>
@@ -22,16 +22,17 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">Validations des acquis IRA</div>
       <div class="text-600 mb-4">
-        Checklist de validation (fake): l’objectif est de vérifier que tu sais appliquer un raisonnement minimal.
+        Checklist de validation: l’objectif est de vérifier que tu sais appliquer un raisonnement minimal.
       </div>
 
       <div class="grid">
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Grille (fake)</div>
+            <div class="text-900 font-medium mb-2">Grille</div>
             <ul class="m-0 pl-3 text-700">
               <li>Je peux citer 3 causes pré-rénales.</li>
               <li>Je sais identifier une urgence (hyperK, anurie…).</li>
@@ -43,7 +44,7 @@
 
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Cas de validation (fake)</div>
+            <div class="text-900 font-medium mb-2">Cas de validation</div>
             <div class="text-700 mb-2">
               Patient 65 ans, vomissements, TA 90/55, diurèse faible.
             </div>
@@ -56,7 +57,7 @@
 
         <div class="col-12">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Auto-correction (fake)</div>
+            <div class="text-900 font-medium mb-2">Auto-correction</div>
             <div class="text-700">
               <div class="mb-2"><span class="text-900">Attendu:</span> hypothèse IRA pré-rénale, surveillance diurèse, hydratation selon protocole, alerte si aggravation.</div>
               <div class="text-600">(Ce bloc sera remplacé plus tard par une correction interactive.)</div>
@@ -74,6 +75,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'

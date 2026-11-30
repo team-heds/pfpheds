@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="Conversation guidée avec chatbot"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">Conversation guidée avec chatbot</span>
@@ -22,10 +22,11 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">Conversation guidée avec chatbot</div>
       <div class="text-600 mb-4">
-        Simulation (fake) d’une conversation clinique: tu poses des questions, le bot répond, et tu ajustes ton hypothèse.
+        Simulation d’une conversation clinique: tu poses des questions, le bot répond, et tu ajustes ton hypothèse.
       </div>
 
       <div class="grid">
@@ -35,14 +36,14 @@
             <ul class="m-0 pl-3 text-700">
               <li>Recueillir 5 informations clés (symptômes, diurèse, contexte, traitements, constantes).</li>
               <li>Formuler une hypothèse (IRA/IRC) et la justifier.</li>
-              <li>Proposer une première prise en charge (fake).</li>
+              <li>Proposer une première prise en charge.</li>
             </ul>
           </div>
         </div>
 
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Consignes (fake)</div>
+            <div class="text-900 font-medium mb-2">Consignes</div>
             <div class="text-700">
               <div class="mb-2"><span class="text-900">Ton rôle:</span> infirmier·ère en triage</div>
               <div class="mb-2"><span class="text-900">Contrainte:</span> 3 minutes</div>
@@ -75,7 +76,7 @@
 
         <div class="col-12">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Transcription (fake)</div>
+            <div class="text-900 font-medium mb-2">Transcription</div>
             <div class="grid">
               <div class="col-12 md:col-6">
                 <div class="surface-ground border-round p-3 h-full">
@@ -110,6 +111,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'

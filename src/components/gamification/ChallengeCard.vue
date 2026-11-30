@@ -239,7 +239,8 @@ const formatCompletionDate = (dateString) => {
   position: relative;
   background: var(--challenge-surface);
   border-radius: 16px;
-  padding: 1.5rem;
+  /* Le bas laisse la place à l’étiquette de catégorie. */
+  padding: 1.5rem 1.5rem 2.75rem;
   cursor: pointer;
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease;
   border: 1px solid var(--surface-border);
@@ -652,7 +653,7 @@ const formatCompletionDate = (dateString) => {
 /* Responsive */
 @media (max-width: 768px) {
   .challenge-card {
-    padding: 1rem;
+    padding: 1rem 1rem 2.5rem;
     min-height: 260px;
   }
   

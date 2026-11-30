@@ -2,7 +2,7 @@
   <AdminLayout>
     <template #header>
       <AdminPageHeader
-        title="Capsules — Insuffisance Rhénale"
+        title="Capsules — Insuffisance Rénale"
         subtitle="Activité IRC"
       >
         <template #breadcrumbs>
@@ -13,7 +13,7 @@
               to="/capsules-insuffisance-renale"
               class="text-600 no-underline hover:text-primary"
             >
-              Capsules Insuffisance Rhénale
+              Capsules Insuffisance Rénale
             </router-link>
             <i class="pi pi-angle-right text-300" aria-hidden="true"></i>
             <span class="text-900">Activité IRC</span>
@@ -22,17 +22,18 @@
       </AdminPageHeader>
     </template>
 
+    <CapsulesDemoNotice />
     <div class="card">
       <div class="text-900 font-semibold text-xl mb-2">Activité IRC</div>
       <div class="text-600 mb-4">
-        Exercices (fake) centrés sur l’IRC: suivi, éducation, complications et prévention.
+        Exercices centrés sur l’IRC: suivi, éducation, complications et prévention.
       </div>
 
       <div class="grid">
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Activité 1 — Lecture d’évolution (fake)</div>
-            <div class="text-700 mb-2">DFG estimé (fake):</div>
+            <div class="text-900 font-medium mb-2">Activité 1 — Lecture d’évolution</div>
+            <div class="text-700 mb-2">DFG estimé:</div>
             <ul class="m-0 pl-3 text-700">
               <li>12 mois: 48</li>
               <li>6 mois: 42</li>
@@ -44,7 +45,7 @@
 
         <div class="col-12 md:col-6">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Activité 2 — Éducation patient (fake)</div>
+            <div class="text-900 font-medium mb-2">Activité 2 — Éducation patient</div>
             <div class="text-700 mb-2">Sélectionne 3 messages clés:</div>
             <ul class="m-0 pl-3 text-700">
               <li>Hydratation adaptée</li>
@@ -57,7 +58,7 @@
 
         <div class="col-12">
           <div class="surface-card border-1 surface-border border-round p-3">
-            <div class="text-900 font-medium mb-2">Activité 3 — Complications (fake)</div>
+            <div class="text-900 font-medium mb-2">Activité 3 — Complications</div>
             <div class="grid">
               <div class="col-12 md:col-4">
                 <div class="text-600 text-sm">Biologie</div>
@@ -85,6 +86,7 @@
 </template>
 
 <script setup>
+import CapsulesDemoNotice from '@/components/capsulesInsuffiance/CapsulesDemoNotice.vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import AdminPageHeader from '@/components/admin/common/AdminPageHeader.vue'
 import CapsulesInsuffisanceRenaleNav from '@/components/capsulesInsuffiance/CapsulesInsuffisanceRenaleNav.vue'

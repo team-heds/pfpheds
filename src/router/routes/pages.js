@@ -4,7 +4,7 @@ import { loadWhenShown } from '@/router/loadWhenShown'
 export default [
   { path: '/map', component: loadWhenShown(() => import('@/views/home/MapView.vue'), 'MapView'), name: 'Map', meta: { requiresAuth: true } },
   { path: '/institution', component: loadWhenShown(() => import('@/views/institutions/Institution.vue'), 'Institution'), name: 'Institution', meta: { title: 'Institutions', requiresAuth: true } },
-  { path: '/place', component: () => import('@/views/institutions/PlaceListView.vue'), name: 'Place', meta: { requiresAuth: true } },
+  { path: '/place', redirect: '/institution' },
   { path: '/terms_of_use', component: () => import('@/views/home/TermsView.vue'), name: 'TermsOfUse', meta: { requiresAuth: true } },
   { path: '/info_externe', component: () => import('@/views/home/InfoExterneView.vue'), name: 'InfoExterne', meta: { requiresAuth: true } },
   { path: '/history', component: () => import('@/views/home/HistoryView.vue'), name: 'HistoriquePFP', meta: { requiresAuth: true } },
