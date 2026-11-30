@@ -13,7 +13,7 @@ describe('titres de la coque mobile', () => {
     expect(shell).not.toContain("liveTitle.value || tab?.label")
   })
 
-  it.each([['/notes', 'Notes'], ['/tasklist', 'Tâches'], ['/outils', 'Outils']])('donne un titre à %s', (path, title) => {
+  it.each([['/tasklist', 'Tâches'], ['/outils', 'Outils']])('donne un titre à %s', (path, title) => {
     expect(appRoutes.find((route) => route.path === path).meta.title).toBe(title)
   })
 })

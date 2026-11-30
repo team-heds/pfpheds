@@ -3,7 +3,6 @@ const SEARCHABLE_ROUTES = [
   { name: 'Profile', label: 'Mon profil', icon: 'pi pi-user', category: 'Profil', keywords: ['profil', 'compte'], ownProfile: true },
   { name: 'ModulesPage', label: 'Modules vidéo', icon: 'pi pi-video', category: 'Médias', keywords: ['module', 'vidéo', 'cours'] },
   { name: 'MediaHubPage', label: 'Hub multimédia', icon: 'pi pi-play-circle', category: 'Médias', keywords: ['média', 'multimédia'] },
-  { name: 'NotesWorkspaceView', label: 'Notes', icon: 'pi pi-book', category: 'Outils', keywords: ['notes'] },
   { name: 'CalendarHome', label: 'Calendrier', icon: 'pi pi-calendar', category: 'Outils', keywords: ['calendrier', 'agenda'] },
   { name: 'Institution', label: 'Institutions', icon: 'pi pi-building', category: 'Formation pratique', keywords: ['institution', 'stage'] },
   { name: 'DashboardView', label: 'Administration', icon: 'pi pi-cog', category: 'Administration', keywords: ['admin', 'tableau de bord'] },
