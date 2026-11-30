@@ -204,7 +204,7 @@ export default {
   width: 100vw;
   height: 100vh;
   /* Hauteur réellement visible : sur téléphone, 100vh passe sous la barre du navigateur. */
-  height: 100dvh;
+  height: var(--app-height, 100dvh);
   overflow: hidden; /* Keep for background */
   display: flex;
   flex-direction: column;
@@ -217,7 +217,9 @@ export default {
 :global(body) {
   width: 100vw;
   height: 100vh;
-  height: 100dvh;
+  /* iPhone, application installée : même hauteur que la coque (standaloneViewport.js).
+     iOS ne peint pas ce qui dépasse du document. */
+  height: var(--app-height, 100dvh);
   margin: 0;
   padding: 0;
   overflow: hidden; /* Keep for background */
@@ -289,6 +291,8 @@ export default {
 :global(html.m-app),
 :global(html.m-app body) {
   background: var(--surface-card);
+  /* Prioritaire sur la hauteur de `html` des thèmes. */
+  height: var(--app-height, 100dvh);
   overscroll-behavior: none;
 }
 
