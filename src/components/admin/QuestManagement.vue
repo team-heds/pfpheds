@@ -792,6 +792,7 @@ import MultiSelect from 'primevue/multiselect'
 import Chip from 'primevue/chip'
 import InputSwitch from 'primevue/inputswitch'
 import adminQuestsService from '../../service/adminQuestsService'
+import { QUEST_STEP_ACTIONS } from '@/utils/questStepActions'
 
 const toast = useToast()
 const router = useRouter()
@@ -871,11 +872,7 @@ const statusOptions = [
   { label: 'Archivé', value: 'archived' }
 ]
 
-const actionOptions = [
-  { label: 'Connexion', value: 'LOGIN' },
-  { label: 'Mise à jour du profil', value: 'PROFILE_UPDATE' },
-  { label: 'Publication', value: 'POST' }
-]
+const actionOptions = QUEST_STEP_ACTIONS
 
 const difficultyOptions = [
   { label: 'Facile', value: 'easy' },
