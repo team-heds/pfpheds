@@ -384,17 +384,27 @@ exception when others then
 end;
 $$;
 
-drop trigger if exists quest_game_steps_after_xp on public.xp_history;
-create constraint trigger quest_game_steps_after_xp
-  after insert on public.xp_history
-  deferrable initially deferred
-  for each row
-  when (new.action in (
-    'LOGIN', 'POST', 'PROFILE_UPDATE',
-    'WORD_OF_WEEK', 'QUIZ_COMPLETE', 'QUIZ_PERFECT',
-    'QUIZ_DUEL_WIN', 'QUIZ_DUEL_DRAW', 'QUIZ_DUEL_LOSS'
-  ))
-  execute function gamification_private.quest_game_steps_after_xp();
+do $$
+begin
+  if not exists (
+    select 1 from pg_trigger t
+    where t.tgname = 'quest_game_steps_after_xp'
+      and t.tgrelid = 'public.xp_history'::regclass
+      and not t.tgisinternal
+  ) then
+    create constraint trigger quest_game_steps_after_xp
+      after insert on public.xp_history
+      deferrable initially deferred
+      for each row
+      when (new.action in (
+        'LOGIN', 'POST', 'PROFILE_UPDATE',
+        'WORD_OF_WEEK', 'QUIZ_COMPLETE', 'QUIZ_PERFECT',
+        'QUIZ_DUEL_WIN', 'QUIZ_DUEL_DRAW', 'QUIZ_DUEL_LOSS'
+      ))
+      execute function gamification_private.quest_game_steps_after_xp();
+  end if;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 5. Droits : fonctions internes uniquement
