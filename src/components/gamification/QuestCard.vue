@@ -125,7 +125,7 @@
           {{ completedStepsCount }} / {{ orderedSteps.length }} validées
         </span>
       </div>
-      <p class="quest-steps-help">Réalisez ces actions dans l’ordre. Leur validation est automatique.</p>
+      <p class="quest-steps-help">Réalisez ces actions dans l’ordre. Leur validation est automatique.<template v-if="hasGameStep"> Un jeu réussi pendant la quête compte, même avant son étape.</template></p>
       <ol class="quest-steps-list">
         <li v-for="(step, index) in orderedSteps" :key="step.id || index"
             class="quest-step" :class="{ 'step-completed': isStepCompleted(index), 'step-current': isCurrentStep(index) }"
@@ -142,6 +142,10 @@
               <span v-else-if="isCurrentStep(index)" class="quest-step-label">Prochaine étape</span>
             </div>
             <p v-if="step.description">{{ step.description }}</p>
+            <RouterLink v-if="isCurrentStep(index) && questStepGameLink(step.action_type)" class="quest-step-play"
+                        :to="questStepGameLink(step.action_type)" @click="showModal = false">
+              <i class="pi pi-play" aria-hidden="true"></i> Jouer
+            </RouterLink>
           </div>
         </li>
       </ol>
@@ -258,6 +262,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
+import { RouterLink } from 'vue-router'
+import { questStepGameLink } from '@/utils/questStepActions'
 
 // State local
 const showModal = ref(false)
@@ -347,6 +353,7 @@ const orderedSteps = computed(() => Array.isArray(props.quest.steps)
     return order(left.step_order) - order(right.step_order) || String(left.id || '').localeCompare(String(right.id || ''))
   }) : [])
 const hasSteps = computed(() => orderedSteps.value.length > 0)
+const hasGameStep = computed(() => orderedSteps.value.some(step => questStepGameLink(step.action_type)))
 
 // The engine counts completed required steps, not an array index or a percent.
 // Optional steps have no individual progress in this read model: show instructions only.
@@ -1103,6 +1110,9 @@ onUnmounted(() => {
 .quest-step-content { min-width: 0; flex: 1; }
 .quest-step-heading h5 { margin: 2px 0 0; color: var(--text-color); font-size: 0.95rem; overflow-wrap: anywhere; }
 .quest-step-content p { margin: 6px 0 0; color: var(--text-color-secondary); font-size: 0.85rem; line-height: 1.6; overflow-wrap: anywhere; }
+.quest-step-play { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--house-color); border-radius: 10px; color: var(--text-color); font-size: 0.85rem; font-weight: 600; text-decoration: none; }
+.quest-step-play:hover { background: var(--surface-hover); }
+.quest-step-play:focus-visible { outline: 2px solid var(--house-color); outline-offset: 2px; }
 .step-current { border-color: var(--house-color); }
 .step-completed .quest-step-number { color: var(--house-color); border-color: var(--house-color); }
 

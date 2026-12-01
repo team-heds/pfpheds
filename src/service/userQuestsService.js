@@ -57,7 +57,9 @@ class UserQuestsService {
               step_order,
               title,
               description,
-              required
+              required,
+              action_type,
+              target_value
             )
           )
         `)
