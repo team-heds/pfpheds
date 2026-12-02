@@ -154,3 +154,7 @@ src/components.d.ts
 artifacts/
 outputs/
 tmp/
+
+# Ticket 669 : exports de noms tirés de la prod (données personnelles, dépôt public)
+scripts/ticket-669-fix-teacher-names/*.csv
+scripts/ticket-669-fix-teacher-names/populate-corrections.sql

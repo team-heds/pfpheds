@@ -9,7 +9,7 @@
 
 ## 🔴 Problème critique
 
-**50% des enseignants (27/55) voient 0 créneaux instead de 15-20 réels**
+**50% des enseignants (27/55) voient 0 créneaux au lieu de 15-20 réels**
 
 **Cause :** Enseignants stockés en texte libre dans planning_time_slots → matching échoue pour :
 - Inversions : "Dupont Jean" vs "Jean Dupont"
