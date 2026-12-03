@@ -133,4 +133,30 @@ describe('SI workload canonical teacher identities', () => {
       ambiguousTeachers: ['Line Martin']
     })
   })
+
+  it('resolves a corrected name variant to the mapped teacher', async () => {
+    vi.spyOn(workloadService, 'getTeachers').mockResolvedValue([
+      { id: 'teacher-corrected', name: 'Teacher Corrected', email: 'teacher.corrected@hevs.ch' }
+    ])
+    vi.spyOn(workloadService, 'getClassesWithStudentCount').mockResolvedValue([
+      { id: 'class-1', code: 'BAC25', academic_year_id: 'year-1' }
+    ])
+    vi.spyOn(workloadService, '_getAllSlots').mockResolvedValue([
+      { ...baseSlot, teachers: ['Teatcher Corrected'] }
+    ])
+    vi.spyOn(workloadService, 'getModuleNames').mockResolvedValue({ 'SI-101': 'Soins 101' })
+    vi.spyOn(workloadService, 'getTeacherCorrections').mockResolvedValue([
+      { rawVariant: 'Teatcher Corrected', userId: 'teacher-corrected', confidence: 'high' }
+    ])
+
+    const result = await workloadService.computeWorkload('all', 'year-1')
+
+    expect(result.teachers).toHaveLength(1)
+    expect(result.teachers[0].teacher).toMatchObject({ id: 'teacher-corrected', name: 'Teacher Corrected' })
+    expect(result.teachers[0].slots).toHaveLength(1)
+    expect(result.diagnostics).toMatchObject({
+      resolvedTeacherEntries: 1,
+      unresolvedTeacherEntries: 0
+    })
+  })
 })

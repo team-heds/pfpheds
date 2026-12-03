@@ -122,6 +122,11 @@ export function createTeacherIdentityResolver(teachers = [], options = {}) {
   const excludedTeachers = (options.excludedTeachers || DEFAULT_EXCLUDED_TEACHERS)
     .map(item => String(item).trim().toLowerCase())
   const excludedKeywords = options.excludedKeywords || DEFAULT_EXCLUDED_KEYWORDS
+  const corrections = (options.corrections || []).reduce((acc, corr) => {
+    const key = normalizeTeacherIdentityKey(corr.rawVariant, aliases)
+    if (key) acc.set(key, corr.userId)
+    return acc
+  }, new Map())
   const byId = new Map()
   const byEmail = new Map()
   const byName = new Map()
@@ -172,6 +177,15 @@ export function createTeacherIdentityResolver(teachers = [], options = {}) {
     }
 
     const nameKey = normalizeTeacherIdentityKey(displayName, aliases)
+    
+    // Check corrections first (Ticket 669)
+    if (nameKey && corrections.has(nameKey)) {
+      const correctedUserId = corrections.get(nameKey)
+      if (byId.has(correctedUserId)) {
+        return canonicalResult(byId.get(correctedUserId), 'correction', rawEntry, displayName)
+      }
+    }
+
     const nameMatches = nameKey ? (byName.get(nameKey) || []) : []
     if (nameMatches.length === 1) return canonicalResult(nameMatches[0], 'name', rawEntry, displayName)
     if (nameMatches.length > 1) {

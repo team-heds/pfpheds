@@ -386,6 +386,28 @@ class WorkloadService {
   }
 
   /**
+   * Charge les corrections de noms validées (planning_teacher_corrections).
+   * Ignore les erreurs RLS pour les non-admins.
+   */
+  async getTeacherCorrections() {
+    try {
+      const { data, error } = await supabase
+        .from('planning_teacher_corrections')
+        .select('raw_variant, user_id, confidence')
+        .not('validated_at', 'is', null)
+      if (error) throw error
+      return (data || []).map(row => ({
+        rawVariant: row.raw_variant,
+        userId: row.user_id,
+        confidence: row.confidence
+      }))
+    } catch (error) {
+      console.warn('⚠️ [workloadService] Cannot load teacher corrections (RLS restriction):', error.message)
+      return []
+    }
+  }
+
+  /**
    * Calcule la feuille de charges complète pour tous les enseignants
    * 
    * @param {string} semester - 'autumn', 'spring', ou 'all'
@@ -409,14 +431,15 @@ class WorkloadService {
     // En mode personnel, l'identifiant sert uniquement à choisir le profil canonique
     // attendu; la liste des créneaux vient du RPC scoped à auth.uid().
     const personalWorkload = Boolean(personal)
-    const [teachers, classes, moduleNames] = await Promise.all([
+    const [teachers, classes, moduleNames, corrections] = await Promise.all([
       personalWorkload ? this.getMyTeacherProfile().then(teacher => teacher ? [teacher] : []) : this.getTeachers(),
       this.getClassesWithStudentCount(academicYearId),
-      this.getModuleNames()
+      this.getModuleNames(),
+      this.getTeacherCorrections()
     ])
     const workloadTeachers = teachers
 
-    const identityResolver = createTeacherIdentityResolver(workloadTeachers)
+    const identityResolver = createTeacherIdentityResolver(workloadTeachers, { corrections })
 
     // 2. Filtrer les créneaux sur les classes de l'année académique active
     // (sinon on mélange plusieurs cohortes/années et les heures deviennent fausses)
@@ -446,7 +469,7 @@ class WorkloadService {
 
     if (personalWorkload || debug) {
       const diagnosticTeacher = personalWorkload ? teachers[0] : teachers.find(teacher => String(teacher.id) === String(targetTeacherId))
-      const diagnosticResolver = personalWorkload ? identityResolver : createTeacherIdentityResolver(diagnosticTeacher ? [diagnosticTeacher] : [])
+      const diagnosticResolver = personalWorkload ? identityResolver : createTeacherIdentityResolver(diagnosticTeacher ? [diagnosticTeacher] : [], { corrections })
       allSlotsRaw = (allSlotsRaw || []).filter(slot => {
         if (!Array.isArray(slot.teachers)) personalIdentityDiagnostics.rawTeacherFieldNotArray++
         const resolutions = (Array.isArray(slot.teachers) ? slot.teachers : [])
