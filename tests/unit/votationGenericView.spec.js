@@ -83,10 +83,14 @@ vi.mock('@/stores/votesStore', () => ({
 }))
 
 import VotationGenericView from '@/views/admin/votations/VotationGenericView.vue'
+import { useUserStore } from '@/stores/userStore'
 
-function createWrapper(routeOverrides = {}) {
+function createWrapper(routeOverrides = {}, profileOverrides = null) {
   const pinia = createPinia()
   setActivePinia(pinia)
+  if (profileOverrides) {
+    useUserStore().profile = { Classe: 'BA25', ...profileOverrides }
+  }
 
   return mount(VotationGenericView, {
     global: {
@@ -171,6 +175,52 @@ describe('VotationGenericView', () => {
       await flushPromises()
 
       expect(wrapper.vm.targetPFP).toBe('PFP3')
+    })
+  })
+
+  // ==================== GROUPES PFP1A / PFP1B ====================
+  describe('groupe PFP1A / PFP1B', () => {
+    const pfp1a = { id: '1', pfp_type: 'PFP1A', year: '2027', status: 'open', target_class: 'BA26' }
+    const pfp1b = { id: '2', pfp_type: 'PFP1B', year: '2027', status: 'open', target_class: 'BA26' }
+
+    it('bloque un étudiant PFP1B sur la votation PFP1A et propose la sienne', async () => {
+      mockGetAllActiveSessions.mockResolvedValue([pfp1a, pfp1b])
+      const wrapper = createWrapper(
+        { params: { pfpType: 'PFP1A' }, path: '/votation/PFP1A' },
+        { Classe: 'BA26', pfp_cohort: 'PFP1B' }
+      )
+      await flushPromises()
+
+      expect(wrapper.vm.wrongPfp1Group).toBe(true)
+      expect(wrapper.vm.votingAccessBlocked).toBe(true)
+      expect(wrapper.text()).toContain("Cette votation concerne l'autre groupe")
+      expect(wrapper.vm.ownVotationPath).toBe('/votation_pfp1b')
+    })
+
+    it('laisse voter un étudiant PFP1A sur la votation PFP1A', async () => {
+      mockGetAllActiveSessions.mockResolvedValue([pfp1a, pfp1b])
+      const wrapper = createWrapper(
+        { params: { pfpType: 'PFP1A' }, path: '/votation/PFP1A' },
+        { Classe: 'BA26', pfp_cohort: 'PFP1A' }
+      )
+      await flushPromises()
+
+      expect(wrapper.vm.wrongPfp1Group).toBe(false)
+      expect(wrapper.text()).not.toContain("Cette votation concerne l'autre groupe")
+    })
+
+    it('indique que la votation du groupe n est pas encore ouverte', async () => {
+      mockGetAllActiveSessions.mockResolvedValue([pfp1b])
+      const wrapper = createWrapper(
+        { params: {}, name: 'VotationView', path: '/votation' },
+        { Classe: 'BA26', pfp_cohort: 'PFP1A' }
+      )
+      await flushPromises()
+
+      expect(wrapper.vm.targetPFP).toBe('PFP1B')
+      expect(wrapper.vm.wrongPfp1Group).toBe(true)
+      expect(wrapper.vm.ownVotationPath).toBeNull()
+      expect(wrapper.text()).toContain("La votation PFP1A n'est pas encore ouverte")
     })
   })
 

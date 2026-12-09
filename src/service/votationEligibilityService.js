@@ -3,6 +3,33 @@ import { supabase } from '@/supabase'
 
 const normalize = (value) => String(value ?? '').trim()
 
+// En 1re année, la volée est coupée en deux groupes : chaque étudiant vote
+// soit en PFP1A, soit en PFP1B, selon user_profiles.pfp_cohort.
+const PFP1_GROUPS = new Set(['PFP1A', 'PFP1B'])
+
+/**
+ * Indique si une session PFP1A/PFP1B appartient à l'autre groupe que celui
+ * de l'étudiant. Ne bloque jamais quand la cohorte est inconnue, ni pour les
+ * autres PFP, ni pour une session prioritaire qui liste explicitement l'étudiant.
+ */
+export function isOtherPfp1Group(session, profile, userId = null) {
+  const sessionPfp = normalize(session?.pfp_type).toUpperCase()
+  const cohort = normalize(profile?.pfp_cohort).toUpperCase()
+  if (!PFP1_GROUPS.has(sessionPfp) || !PFP1_GROUPS.has(cohort)) return false
+  if (sessionPfp === cohort) return false
+
+  const normalizedUserId = normalize(userId)
+  if (
+    normalizedUserId &&
+    session?.is_priority &&
+    Array.isArray(session.priority_user_ids) &&
+    session.priority_user_ids.map(normalize).includes(normalizedUserId)
+  ) {
+    return false
+  }
+  return true
+}
+
 export function findExistingCampaignAssignment(rows, { userId, pfpType, year }) {
   const academicYears = new Set(getAcademicYearKeys(year).map(normalize))
   const normalizedUserId = normalize(userId)
