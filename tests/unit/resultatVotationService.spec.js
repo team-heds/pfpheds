@@ -30,7 +30,7 @@ vi.mock('axios', () => ({
   },
 }))
 
-import { resultatVotationService } from '@/service/resultatVotationService'
+import { resultatVotationService, resolveApiBaseUrl } from '@/service/resultatVotationService'
 
 // ── Helpers ──────────────────────────────────────────
 const fakeSession = { access_token: 'tok-123' }
@@ -371,5 +371,24 @@ describe('resultatVotationService', () => {
 
       await expect(resultatVotationService.getResultsDirect('PFP2', '2026')).rejects.toEqual({ message: 'DB error' })
     })
+  })
+})
+
+describe('resolveApiBaseUrl', () => {
+  const prod = { hostname: 'hedsvs.ch', protocol: 'https:' }
+
+  it('vise le backend api2 en production plutôt que hedsvs.ch/api', () => {
+    expect(resolveApiBaseUrl({}, prod)).toBe('https://api2.hedsvs.ch')
+    expect(resolveApiBaseUrl({}, { hostname: 'www.hedsvs.ch', protocol: 'https:' })).toBe('https://api2.hedsvs.ch')
+  })
+
+  it('reprend VITE_API_BASE_URL absolue sans le suffixe /api', () => {
+    expect(resolveApiBaseUrl({ VITE_API_BASE_URL: 'https://api2.hedsvs.ch/api' }, prod)).toBe('https://api2.hedsvs.ch')
+    expect(resolveApiBaseUrl({ VITE_API_BASE_URL: '/api' }, prod)).toBe('https://api2.hedsvs.ch')
+  })
+
+  it('garde VITE_BACKEND_URL et le backend local en développement', () => {
+    expect(resolveApiBaseUrl({ VITE_BACKEND_URL: 'https://staging.example.test/' }, prod)).toBe('https://staging.example.test')
+    expect(resolveApiBaseUrl({}, { hostname: 'localhost', protocol: 'http:' })).toBe('http://127.0.0.1:3000')
   })
 })

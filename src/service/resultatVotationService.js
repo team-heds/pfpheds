@@ -6,16 +6,31 @@
 import { supabase } from '@/supabase'
 import axios from 'axios'
 
-const resolveApiBaseUrl = () => {
-  if (import.meta.env.VITE_BACKEND_URL) {
-    return import.meta.env.VITE_BACKEND_URL
+// Le backend Express n'est pas servi par hedsvs.ch mais par api2.<domaine> :
+// en production, une URL relative /api/... renvoie la page HTML de
+// l'application et l'appel échoue (« Failed to fetch assignment counts »).
+export const resolveApiBaseUrl = (
+  env = import.meta.env,
+  runtimeLocation = typeof window !== 'undefined' ? window.location : null
+) => {
+  const hostname = runtimeLocation?.hostname || ''
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1'
+
+  if (env?.VITE_BACKEND_URL) {
+    return String(env.VITE_BACKEND_URL).replace(/\/+$/, '')
   }
 
-  if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://127.0.0.1:3000'
-    }
+  if (isLocal) {
+    return 'http://127.0.0.1:3000'
+  }
+
+  if (/^https?:\/\//i.test(String(env?.VITE_API_BASE_URL || ''))) {
+    return String(env.VITE_API_BASE_URL).replace(/\/api\/?$/i, '').replace(/\/+$/, '')
+  }
+
+  if (hostname) {
+    const protocol = runtimeLocation?.protocol || 'https:'
+    return `${protocol}//api2.${hostname.replace(/^www\./i, '')}`
   }
 
   return ''
