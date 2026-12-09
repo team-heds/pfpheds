@@ -33,7 +33,7 @@ import votationSessionService from '@/service/votationSessionService'
 import { useUserStore } from '@/stores/userStore'
 import { supabase } from '@/supabase'
 import { runtimeFeatures } from '@/config/runtimeFeatures'
-import { removeAssignedCampaigns } from '@/service/votationEligibilityService'
+import { isOtherPfp1Group, removeAssignedCampaigns } from '@/service/votationEligibilityService'
 
 export default {
   name: 'VotationBanner',
@@ -124,10 +124,11 @@ export default {
         })
         prioritySessions.forEach(s => sessionMap.set(s.id, s))
 
-        this.openSessions = await removeAssignedCampaigns(
-          currentUserId,
-          Array.from(sessionMap.values())
-        )
+        // PFP1A/PFP1B : ne montrer que la votation du groupe de l'étudiant
+        const groupSessions = Array.from(sessionMap.values())
+          .filter(s => !isOtherPfp1Group(s, profile, currentUserId))
+
+        this.openSessions = await removeAssignedCampaigns(currentUserId, groupSessions)
       } catch (error) {
         console.error('Erreur chargement sessions votation:', error)
         this.openSessions = []

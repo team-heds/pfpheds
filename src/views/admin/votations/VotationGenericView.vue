@@ -49,6 +49,37 @@
       </div>
     </div>
 
+    <!-- PFP1A/PFP1B : votation de l'autre groupe -->
+    <div
+      v-else-if="wrongPfp1Group"
+      class="flex align-items-center justify-content-center"
+      style="min-height: 60vh"
+    >
+      <div class="assignment-locked-card" role="status" aria-live="polite">
+        <span class="assignment-locked-icon" aria-hidden="true">
+          <i class="pi pi-directions"></i>
+        </span>
+        <h2>Cette votation concerne l'autre groupe</h2>
+        <p>
+          La votation {{ targetPFP }} est réservée aux étudiants du groupe {{ targetPFP }}.
+          Vous êtes dans le groupe {{ ownPfp1Group }}.
+        </p>
+        <p v-if="!ownVotationPath">
+          La votation {{ ownPfp1Group }} n'est pas encore ouverte. Réessayez plus tard.
+        </p>
+        <div class="assignment-locked-actions">
+          <PrimeButton
+            v-if="ownVotationPath"
+            :label="`Aller à ma votation ${ownPfp1Group}`"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            @click="goToOwnVotation"
+          />
+          <PrimeButton label="Retour au profil" icon="pi pi-arrow-left" outlined @click="goBackToProfile" />
+        </div>
+      </div>
+    </div>
+
     <div
       v-else-if="!isAdminPreview && votingAccessBlocked"
       class="flex align-items-center justify-content-center"
@@ -817,7 +848,8 @@ import { mapStores } from 'pinia'
 import votesBackendService from '@/service/votesBackendService'
 import votationSessionService from '@/service/votationSessionService'
 import resultatVotationService from '@/service/resultatVotationService'
-import { getExistingCampaignAssignment } from '@/service/votationEligibilityService'
+import { getExistingCampaignAssignment, isOtherPfp1Group } from '@/service/votationEligibilityService'
+import { getVotationDestination } from '@/composables/useNavigationDestinations'
 import { supabase } from '@/supabase'
 import {
   computeAggregatedCriteriaFromSources,
@@ -888,7 +920,25 @@ export default {
       return canPreviewVotation(this.userStore.user, this.roleStore)
     },
 
+    // PFP1A/PFP1B : la session ouverte appartient à l'autre groupe de l'étudiant
+    wrongPfp1Group() {
+      if (this.isAdminPreview || !this.activeSession) return false
+      const profile = this.userStore?.profile
+      const userId = profile?.user_id || this.userStore?.user?.id || null
+      return isOtherPfp1Group(this.activeSession, profile, userId)
+    },
+
+    ownPfp1Group() {
+      return String(this.userStore?.profile?.pfp_cohort || '').trim().toUpperCase()
+    },
+
+    ownVotationPath() {
+      const path = getVotationDestination(this.userStore?.profile)
+      return path === this.$route?.path ? null : path
+    },
+
     votingAccessBlocked() {
+      if (this.wrongPfp1Group) return true
       return this.assignmentEligibilityChecked && (
         Boolean(this.existingCampaignAssignment) || Boolean(this.assignmentCheckError)
       )
@@ -962,6 +1012,9 @@ export default {
     }
   },
   methods: {
+    goToOwnVotation() {
+      if (this.ownVotationPath) this.$router.push(this.ownVotationPath)
+    },
     goBackToProfile() {
       try {
         this.$router.back()
@@ -2385,7 +2438,9 @@ export default {
 
       await this.checkExistingCampaignAssignment()
       if (this.votingAccessBlocked) {
-        this.dialogMessage = this.existingCampaignAssignment
+        this.dialogMessage = this.wrongPfp1Group
+          ? `Cette votation est réservée au groupe ${this.targetPFP}. Aucun vote n’a été enregistré.`
+          : this.existingCampaignAssignment
           ? 'Une place vous est déjà attribuée pour cette votation. Aucun nouveau vote ne peut être enregistré.'
           : 'Votre situation ne peut pas être vérifiée actuellement. Aucun vote n’a été enregistré.'
         this.dialogVisible = true
@@ -2504,6 +2559,9 @@ export default {
       this.refreshSessionAndData()
     },
     'userStore.profile.Classe'() {
+      this.refreshSessionAndData()
+    },
+    'userStore.profile.pfp_cohort'() {
       this.refreshSessionAndData()
     }
   },
