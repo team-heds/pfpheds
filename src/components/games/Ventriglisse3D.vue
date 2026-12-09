@@ -238,11 +238,11 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinnedModel } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import Navbar from '@/components/common/utils/Navbar.vue'
-import floorTextureImg from './assets/floor.png'
-import wallTextureImg from './assets/wall.png'
-import wallLeftImg from './assets/cafte1.png'
-import wallRightImg from './assets/cafte2.png'
-import cafeteriaImg from './assets/cafte3.png'
+import floorTextureImg from './assets/floor.webp'
+import wallTextureImg from './assets/wall.webp'
+import wallLeftImg from './assets/cafte1.webp'
+import wallRightImg from './assets/cafte2.webp'
+import cafeteriaImg from './assets/cafte3.webp'
 import bipAudioUrl from './assets/bip.wav?url'
 import goAudioUrl from './assets/go.wav?url'
 import slideAudioUrl from './assets/slide.wav?url'
@@ -949,7 +949,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .race-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .race-controls button { display: inline-flex; justify-content: center; align-items: center; gap: .45rem; }
 .race-shortcuts { margin: 0; padding: 0 1.15rem .85rem; color: #b8c7d9; font-size: .82rem; line-height: 1.5; }
-.race-stage { position: relative; height: clamp(28rem, 58vw, 42rem); min-height: 420px; background: #102c4d url('./assets/cafte3.png') center / cover no-repeat; overflow: hidden; }
+.race-stage { position: relative; height: clamp(28rem, 58vw, 42rem); min-height: 420px; background: #102c4d url('./assets/cafte3.webp') center / cover no-repeat; overflow: hidden; }
 .race-stage:focus-visible { outline: 3px solid #ffc400; outline-offset: 3px; }
 .race-stage::after { position: absolute; inset: 0; content: ''; pointer-events: none; background: linear-gradient(180deg, transparent 58%, rgba(5, 20, 38, .36)); }
 .ventriglisse-canvas { width: 100%; height: 100%; display: block; }

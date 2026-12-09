@@ -115,7 +115,11 @@
   },
   "overrides": {
     "exceljs": {
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
+    },
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.14.7"
     }
   }
 }
