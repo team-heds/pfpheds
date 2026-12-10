@@ -1032,6 +1032,7 @@ const loadWeekPlanning = async () => {
       // Recalculer la date dynamiquement depuis weekNumber + jour (au lieu de la date stockée en base qui peut être obsolète)
       const dayIndex = planningService.getDayIndex(slot.day)
       const computedDate = planningService.getDateForWeekAndDay(slot.week_number, dayIndex, academicStartYear.value)
+      const activityType = slot.activity_type || 'Cours'
       return {
         id: slot.id,
         day: slot.day,
@@ -1042,7 +1043,7 @@ const loadWeekPlanning = async () => {
         moduleNumber: mod?.module_number || '',
         moduleTitle: mod?.label || '',
         courseTitle: slot.course_title,
-        activityType: slot.activity_type || 'Cours',
+        activityType,
         activity: slot.activity,
         teachers: normalizeTeachersForDisplay(slot.teachers),
         room: slot.room,
@@ -1183,6 +1184,7 @@ const loadSemesterPlanning = async (semester) => {
       const mod = courseModules.value.find(m => m.code === slot.module_code)
       const dayIndex = planningService.getDayIndex(slot.day)
       const computedDate = planningService.getDateForWeekAndDay(slot.week_number, dayIndex, academicStartYear.value)
+      const activityType = slot.activity_type || 'Cours'
       return {
         id: slot.id,
         day: slot.day,
@@ -1193,7 +1195,7 @@ const loadSemesterPlanning = async (semester) => {
         moduleNumber: mod?.module_number || '',
         moduleTitle: mod?.label || '',
         courseTitle: slot.course_title,
-        activityType: slot.activity_type || 'Cours',
+        activityType,
         activity: slot.activity,
         teachers: normalizeTeachersForDisplay(slot.teachers),
         room: slot.room,
@@ -1395,6 +1397,7 @@ const openSlotDialog = async (slot = null, placeholderData = null) => {
     editingSlot.value = slot.id
     slotForm.value = {
       ...slot,
+      activity: stripActivityTypePrefix(slot.activity, slot.activityType),
       // AutoComplete multiple attend des objets avec la propriété `name`.
       teachers: normalizeTeachersForDisplay(slot.teachers).map(name => ({ name }))
     }
@@ -1446,7 +1449,7 @@ const saveSlot = async () => {
       endTime: slotForm.value.endTime,
       moduleCode: slotForm.value.moduleCode,
       courseTitle: slotForm.value.courseTitle,
-      activity: slotForm.value.activityType + (slotForm.value.activity ? ' — ' + slotForm.value.activity : ''),
+      activity: buildActivityValue(slotForm.value.activityType, slotForm.value.activity),
       activityType: slotForm.value.activityType,
       teachers: normalizedTeachers,
       room: slotForm.value.room,
@@ -1630,6 +1633,30 @@ const normalizeTeachersForDisplay = (teachers) => {
     .map(formatTeacherDisplayName)
     .map(name => String(name || '').trim())
     .filter(Boolean)
+}
+
+const stripActivityTypePrefix = (activity, activityType) => {
+  const detail = String(activity || '').trim()
+  const type = String(activityType || '').trim()
+  if (!detail || !type) return detail
+
+  const escapedType = type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const prefixPattern = new RegExp(`^${escapedType}\\s*[—–-]\\s*`, 'i')
+  let normalizedDetail = detail
+
+  while (prefixPattern.test(normalizedDetail)) {
+    normalizedDetail = normalizedDetail.replace(prefixPattern, '').trim()
+  }
+
+  return normalizedDetail
+}
+
+const buildActivityValue = (activityType, activity) => {
+  const type = String(activityType || '').trim()
+  const detail = stripActivityTypePrefix(activity, type)
+  if (!type) return detail
+  if (!detail || detail.toLocaleLowerCase('fr-CH') === type.toLocaleLowerCase('fr-CH')) return type
+  return `${type} — ${detail}`
 }
 
 const SPECIAL_MODULES = {

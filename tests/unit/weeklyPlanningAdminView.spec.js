@@ -253,6 +253,46 @@ describe('WeeklyPlanningAdminView', () => {
     ])
   })
 
+  it('does not duplicate the activity type when a slot is edited repeatedly', async () => {
+    const wrapper = mount(WeeklyPlanningAdminView)
+    await flushPromises()
+    wrapper.vm.selectedYear = 'bac25'
+    wrapper.vm.selectedWeek = 39
+
+    const storedSlot = {
+      id: 'slot-activity',
+      day: 'lundi',
+      date: '2025-01-06',
+      startTime: '08:00',
+      endTime: '10:00',
+      moduleCode: 'M1',
+      moduleNumber: 'M1',
+      moduleTitle: 'Module 1',
+      courseTitle: 'Course',
+      activityType: 'Cours',
+      activity: 'Cours — Cours — Cours',
+      teachers: [],
+      room: '',
+      notes: ''
+    }
+
+    await wrapper.vm.openSlotDialog(storedSlot)
+    expect(wrapper.vm.slotForm.activity).toBe('Cours')
+
+    await wrapper.vm.saveSlot()
+    const firstSave = planningServiceMock.saveTimeSlot.mock.calls[0][0]
+    expect(firstSave.activity).toBe('Cours')
+    expect(firstSave.activityType).toBe('Cours')
+
+    planningServiceMock.saveTimeSlot.mockClear()
+    await wrapper.vm.openSlotDialog({ ...storedSlot, activity: firstSave.activity })
+    await wrapper.vm.saveSlot()
+
+    const secondSave = planningServiceMock.saveTimeSlot.mock.calls[0][0]
+    expect(secondSave.activity).toBe('Cours')
+    expect(secondSave.activityType).toBe('Cours')
+  })
+
   it('saveSlot normalizes teachers to names', async () => {
     const wrapper = mount(WeeklyPlanningAdminView)
     await flushPromises()
