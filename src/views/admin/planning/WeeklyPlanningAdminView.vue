@@ -1393,7 +1393,11 @@ const openSlotDialog = async (slot = null, placeholderData = null) => {
 
   if (slot && !slot.isPlaceholder) {
     editingSlot.value = slot.id
-    slotForm.value = { ...slot }
+    slotForm.value = {
+      ...slot,
+      // AutoComplete multiple attend des objets avec la propriété `name`.
+      teachers: normalizeTeachersForDisplay(slot.teachers).map(name => ({ name }))
+    }
   } else {
     editingSlot.value = null
     // Pré-remplir depuis un placeholder (jour vide du planning annuel)

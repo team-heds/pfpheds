@@ -238,6 +238,21 @@ describe('WeeklyPlanningAdminView', () => {
     expect(payload.date).toBe('2025-01-11')
   })
 
+  it('shows existing teacher names in the edit dialog', async () => {
+    const wrapper = mount(WeeklyPlanningAdminView)
+    await flushPromises()
+
+    await wrapper.vm.openSlotDialog({
+      id: 'slot-1',
+      teachers: ['Alice Martin', 'Bob Dupont']
+    })
+
+    expect(wrapper.vm.slotForm.teachers).toEqual([
+      { name: 'Alice Martin' },
+      { name: 'Bob Dupont' }
+    ])
+  })
+
   it('saveSlot normalizes teachers to names', async () => {
     const wrapper = mount(WeeklyPlanningAdminView)
     await flushPromises()
