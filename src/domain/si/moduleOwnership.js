@@ -41,3 +41,21 @@ export function filterPostulationRowsForRole({
   )
 }
 
+export function filterPostulationRowsForExport({
+  rows = [],
+  modules = [],
+  userEmail,
+  canExportAll = false
+} = {}) {
+  if (!Array.isArray(rows)) return []
+  if (canExportAll) return rows
+
+  const managedCodes = new Set(
+    filterModulesManagedByEmail(modules, userEmail)
+      .map(module => String(module?.code || '').trim().toLowerCase())
+      .filter(Boolean)
+  )
+
+  return rows.filter(row => managedCodes.has(String(row?.moduleCode || '').trim().toLowerCase()))
+}
+

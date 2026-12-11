@@ -27,11 +27,28 @@
           />
         </div>
         <div class="right-tools">
-          <Tag :value="activeYearName || 'Aucune année active'" :severity="activeYearName ? 'success' : 'danger'" />
+          <Dropdown
+            v-model="selectedYearId"
+            :options="academicYearOptions"
+            optionLabel="label"
+            optionValue="value"
+            aria-label="Année académique de l’export"
+            placeholder="Choisir une année"
+            :disabled="loading || academicYearsLoading"
+          />
           <Tag v-if="isRmOnly" value="Périmètre : mes modules" severity="info" icon="pi pi-lock" />
           <Tag :value="`${filteredRows.length} créneaux postulation`" severity="warning" />
           <Tag v-if="inferredLinkCount" :value="`${inferredLinkCount} lien déduit`" severity="info" />
           <Tag v-if="missingLinkCount" :value="`${missingLinkCount} lien à vérifier`" severity="danger" />
+          <Button
+            label="Exporter Excel"
+            icon="pi pi-file-excel"
+            severity="success"
+            outlined
+            :loading="exporting"
+            :disabled="loading || exporting || !selectedYearId"
+            @click="exportExcel"
+          />
           <Button label="Rafraîchir" icon="pi pi-refresh" severity="secondary" outlined @click="loadData" :loading="loading" />
         </div>
       </div>
@@ -213,20 +230,23 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import Toast from 'primevue/toast'
+import Dropdown from 'primevue/dropdown'
 import { useAuthStore } from '@/stores/authStore'
 import { useRoleStore } from '@/stores/role'
 import { supabase } from '@/supabase'
 import modulesService from '@/service/modulesService'
-import { useActiveAcademicYearContext } from '@/composables/useActiveAcademicYearContext'
+import { buildAcademicClassCodeSet } from '@/composables/useActiveAcademicYearContext'
+import academicYearService from '@/service/academicYearService'
 import {
   buildPostulationRows,
   fetchPlanningSlotsPaginated
 } from '@/service/siPostulationService'
-import { filterPostulationRowsForRole } from '@/domain/si/moduleOwnership'
+import { filterPostulationRowsForExport, filterPostulationRowsForRole } from '@/domain/si/moduleOwnership'
+import { buildSIPostulationExportRows, createSIPostulationWorkbook } from '@/utils/siPostulationExcelExport'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import PageHeader from '@/components/admin/common/PageHeader.vue'
 
@@ -234,12 +254,12 @@ const router = useRouter()
 const authStore = useAuthStore()
 const roleStore = useRoleStore()
 const toast = useToast()
-const {
-  activeYearName,
-  activeClassCodes,
-  loadActiveAcademicYearContext
-} = useActiveAcademicYearContext()
+
 const loading = ref(false)
+const exporting = ref(false)
+const academicYearsLoading = ref(false)
+const academicYears = ref([])
+const selectedYearId = ref(null)
 const search = ref('')
 const allModules = ref([])
 const rows = ref([])
@@ -267,6 +287,13 @@ const isRmOnly = computed(() =>
   !roleStore.isSuper
 )
 const SLOT_VOTES_TABLE = 'planning_slot_votes'
+const canExportAll = computed(() =>
+  roleStore.can('admin') || roleStore.can('AdminSoins') || roleStore.can('page2.access') || roleStore.isSuper
+)
+const academicYearOptions = computed(() => academicYears.value.map(year => ({
+  label: year.name || year.id,
+  value: year.id
+})))
 
 function notifySlotVoteTableUnavailable() {
   if (hasShownSlotVoteTableUnavailableToast.value) return
@@ -564,14 +591,17 @@ const missingLinkCount = computed(() => rows.value.filter(row => row.courseLinkS
 async function loadData() {
   loading.value = true
   try {
-    await loadActiveAcademicYearContext()
+    const selectedYear = academicYears.value.find(year => String(year.id) === String(selectedYearId.value))
+    if (!selectedYear?.id) throw new Error('Sélectionnez une année académique.')
+    const classes = await academicYearService.getClassesByAcademicYear(selectedYear.id)
+    const classCodes = buildAcademicClassCodeSet(classes)
 
     const [modsResult, coursesResponse, slots] = await Promise.all([
       modulesService.getAllModules(),
       supabase
         .from('courses')
         .select('id,name,module_id'),
-      fetchPlanningSlotsPaginated({ classCodes: activeClassCodes.value })
+      fetchPlanningSlotsPaginated({ classCodes })
     ])
 
     allModules.value = modsResult || []
@@ -637,7 +667,106 @@ async function loadData() {
   }
 }
 
-onMounted(loadData)
+async function loadAcademicYears() {
+  academicYearsLoading.value = true
+  try {
+    academicYears.value = await academicYearService.getAllAcademicYears()
+    const activeYear = academicYears.value.find(year => year.is_active)
+    selectedYearId.value = activeYear?.id || academicYears.value[0]?.id || null
+    if (selectedYearId.value) await loadData()
+  } catch (error) {
+    console.error('Erreur chargement des années académiques SI:', error)
+    toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les années académiques.', life: 3500 })
+  } finally {
+    academicYearsLoading.value = false
+  }
+}
+
+watch(selectedYearId, (next, previous) => {
+  if (next && previous && String(next) !== String(previous)) loadData()
+})
+
+async function exportExcel() {
+  if (exporting.value || !selectedYearId.value) return
+  exporting.value = true
+
+  try {
+    const selectedYear = academicYears.value.find(year => String(year.id) === String(selectedYearId.value))
+    const slotIds = [...new Set(rows.value.map(row => String(row.slotId || '')).filter(Boolean))]
+    const moduleCodes = [...new Set(rows.value.map(row => row.moduleCode).filter(Boolean))]
+    const [votesResponse, assignmentsResponse] = await Promise.all([
+      slotIds.length
+        ? supabase.from(SLOT_VOTES_TABLE).select('slot_id,teacher_id').in('slot_id', slotIds)
+        : Promise.resolve({ data: [], error: null }),
+      moduleCodes.length
+        ? supabase
+            .from('si_postulation_assignment_history')
+            .select('id,slot_id,module_code,assigned_teacher_labels,status,created_at')
+            .in('module_code', moduleCodes)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null })
+    ])
+    if (votesResponse.error) throw votesResponse.error
+    if (assignmentsResponse.error) throw assignmentsResponse.error
+
+    const voteIds = [...new Set((votesResponse.data || []).map(vote => vote.teacher_id).filter(Boolean))]
+    const profileResponse = voteIds.length
+      ? await supabase.from('user_profiles').select('user_id,email,display_name,forname,family_name').in('user_id', voteIds)
+      : { data: [], error: null }
+    if (profileResponse.error) throw profileResponse.error
+
+    const nameByUserId = new Map((profileResponse.data || []).map(profile => [
+      String(profile.user_id),
+      profile.display_name || [profile.forname, profile.family_name].filter(Boolean).join(' ') || profile.email || ''
+    ]))
+    const votesBySlotId = {}
+    for (const vote of votesResponse.data || []) {
+      const key = String(vote.slot_id)
+      const name = nameByUserId.get(String(vote.teacher_id))
+      if (!name) continue
+      if (!votesBySlotId[key]) votesBySlotId[key] = []
+      votesBySlotId[key].push(name)
+    }
+    const assignmentsBySlotId = {}
+    for (const assignment of assignmentsResponse.data || []) {
+      const key = String(assignment.slot_id)
+      if (!assignmentsBySlotId[key]) assignmentsBySlotId[key] = []
+      assignmentsBySlotId[key].push(assignment)
+    }
+
+    const exportRows = buildSIPostulationExportRows({
+      rows: filterPostulationRowsForExport({
+        rows: rows.value,
+        modules: allModules.value,
+        userEmail: currentUserEmail.value,
+        canExportAll: canExportAll.value
+      }),
+      votesBySlotId,
+      assignmentsBySlotId
+    })
+    const ExcelJS = await import('exceljs')
+    const yearLabel = selectedYear?.name || String(selectedYearId.value)
+    const workbook = createSIPostulationWorkbook(ExcelJS, { rows: exportRows, yearLabel })
+    const buffer = await workbook.xlsx.writeBuffer()
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = `postulations_soins_infirmiers_${yearLabel.replace(/[^A-Za-z0-9-]/g, '_')}.xlsx`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(downloadUrl)
+    toast.add({ severity: 'success', summary: 'Export Excel créé', detail: `${exportRows.length} créneaux exportés pour ${yearLabel}.`, life: 3500 })
+  } catch (error) {
+    console.error('Erreur lors de l’export Excel des postulations SI:', error)
+    toast.add({ severity: 'error', summary: 'Export impossible', detail: error?.message || 'Le fichier Excel n’a pas pu être généré.', life: 5000 })
+  } finally {
+    exporting.value = false
+  }
+}
+
+onMounted(loadAcademicYears)
 </script>
 
 <style scoped>
