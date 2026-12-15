@@ -245,7 +245,8 @@ import {
   computeAggregatedCriteriaFromSources,
   extractStudentsPhysioFieldEntries,
   normalizeProfileStageEntries,
-  parsePfpEntries
+  parsePfpEntries,
+  isStudentVisibleVote
 } from '@/utils/profileStages';
 
 // Props reçues du parent
@@ -973,7 +974,8 @@ async function fetchStudentPfpList() {
       .select('*')
       .eq('user_id', props.userId)
     if (resultError) throw resultError
-    studentResultVotes.value = rvData || []
+    // Une attribution non publiée (tirage en attente de validation) reste cachée.
+    studentResultVotes.value = (rvData || []).filter(isStudentVisibleVote)
     // Construire la map des places pour les critères
     if (placesFullMap.value.size === 0) {
       const { data: placesData } = await supabase.from('places').select('*')

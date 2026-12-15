@@ -8,6 +8,7 @@ const {
 } = require('../middleware/auth')
 const { normalizePfpRequest } = require('../middleware/pfpAcademicPeriod')
 const { canReadAssignmentCounts } = require('../domain/votationAssignmentAccess')
+const { filterOutPublishedAssignments } = require('../domain/assignmentPublication')
 const {
   OUT_OF_CHOICE_RANK,
   assignByWeightedChoices,
@@ -533,10 +534,13 @@ router.post('/run-algorithm', requireAdmin, async (req, res) => {
         assigned_at: new Date().toISOString()
       }))
 
-      if (rows.length > 0) {
+      // Les attributions déjà publiées sur la même place restent publiées.
+      const { rows: rowsToSave } = await filterOutPublishedAssignments(supabaseAdmin, rows)
+
+      if (rowsToSave.length > 0) {
         const { data: upsertData, error: upsertError } = await supabaseAdmin
           .from('student_result_vote')
-          .upsert(rows, { onConflict: 'user_id,pfp_type,year' })
+          .upsert(rowsToSave, { onConflict: 'user_id,pfp_type,year' })
           .select()
 
         if (upsertError) {
@@ -668,9 +672,17 @@ router.post('/confirm-algorithm', requireAdmin, async (req, res) => {
       assigned_at: new Date().toISOString()
     }))
 
+    // Les attributions déjà publiées sur la même place restent publiées :
+    // le tirage n'enregistre que des places « assigned », à publier ensuite.
+    const { rows: rowsToSave, keptPublished } = await filterOutPublishedAssignments(supabaseAdmin, rows)
+
+    if (rowsToSave.length === 0) {
+      return res.json({ ok: true, persisted: true, count: 0, keptPublished: keptPublished.length })
+    }
+
     const { data, error } = await supabaseAdmin
       .from('student_result_vote')
-      .upsert(rows, { onConflict: 'user_id,pfp_type,year' })
+      .upsert(rowsToSave, { onConflict: 'user_id,pfp_type,year' })
       .select()
 
     if (error) {
@@ -685,7 +697,8 @@ router.post('/confirm-algorithm', requireAdmin, async (req, res) => {
     return res.json({
       ok: true,
       persisted: true,
-      count: data.length
+      count: data.length,
+      keptPublished: keptPublished.length
     })
   } catch (error) {
     console.error('❌ Erreur confirm-algorithm:', error)

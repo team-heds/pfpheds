@@ -5,6 +5,7 @@ import {
   computeAggregatedCriteriaFromSources,
   extractStudentsPhysioFieldEntries,
   getPlaceByIdFromMap,
+  isStudentVisibleVote,
   parseProfileAttemptEntries,
   resolvePlaceId,
 } from '@/utils/profileStages'
@@ -57,7 +58,7 @@ export function splitCriteria(aggregated = {}) {
  */
 export async function fetchMyStages(userId, { places = [], resolveInstitutionName = () => '' } = {}) {
   if (!userId) return { stages: [], criteria: splitCriteria() }
-  const [votes, physio] = await Promise.all([
+  const [allVotes, physio] = await Promise.all([
     rows(supabase.from('student_result_vote').select('*').eq('user_id', userId)),
     rows(
       supabase
@@ -67,6 +68,8 @@ export async function fetchMyStages(userId, { places = [], resolveInstitutionNam
         .order('updated_at', { ascending: false }),
     ),
   ])
+  // Une attribution non publiée (tirage en attente de validation) reste cachée.
+  const votes = allVotes.filter(isStudentVisibleVote)
   const placesById = indexPlacesById(places)
   const stages = buildProgressionProfileStages({
     studentResultVotes: votes,
