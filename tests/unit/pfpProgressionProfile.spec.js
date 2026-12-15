@@ -21,7 +21,7 @@ vi.mock('@/stores/institutionsStore', () => ({ useInstitutionsStore: () => ({
 import Profile from '../../src/components/user/details/ResumStageUserProfile.vue'
 import { buildProgressionProfileStages, getProfileDocumentSlot, normalizeProfileStageEntries, parseProfileAttemptEntries } from '../../src/utils/profileStages'
 
-const vote = (id, type, year, flags = {}) => ({ id, pfp_type: type, year, assigned_place_id: 'place', ...flags })
+const vote = (id, type, year, flags = {}) => ({ id, pfp_type: type, year, assigned_place_id: 'place', status: 'published', ...flags })
 describe('individual progression profile projection', () => {
   it('reads single-stage, array and dictionary legacy payloads without dropping attempts', () => {
     const stage = { PlaceId: 'a', pfp_type: 'PFP1A' }
@@ -106,6 +106,17 @@ describe('individual progression profile projection', () => {
     expect(wrapper.findAllComponents({ name: 'FileUpload' })).toHaveLength(0)
     expect(wrapper.text()).not.toContain('private.pdf')
     expect(wrapper.text()).toContain('Aucun document n’a été déplacé')
+    wrapper.unmount()
+  })
+  it('hides an unpublished draw result from the student profile', async () => {
+    database.votes = [
+      vote('a', 'PFP1A', '2026', { pfp_validee: true }),
+      vote('b', 'PFP1B', '2027', { status: 'assigned' })
+    ]
+    database.documents = []
+    const wrapper = shallowMount(Profile, { props: { userId: 'synthetic-student' } })
+    await flushPromises()
+    expect(wrapper.findAll('h4').map(node => node.text())).toEqual(['PFP1'])
     wrapper.unmount()
   })
   it('keeps documents accessible for a normal, unambiguous profile', async () => {

@@ -25,6 +25,17 @@ export const parseBooleanFlag = (value) => {
   return false
 }
 
+/**
+ * Une attribution de votation n'est montrée à l'étudiant qu'une fois publiée.
+ * Exception : un stage dont le résultat est déjà saisi (réussi, échec, arrêt)
+ * fait partie du parcours, même s'il n'a jamais été marqué « publié ».
+ */
+export const isStudentVisibleVote = (vote) => {
+  if (!vote) return false
+  if (vote.status === 'published') return true
+  return parseBooleanFlag(vote.pfp_validee) || parseBooleanFlag(vote.pfp_echec) || parseBooleanFlag(vote.pfp_arret)
+}
+
 export const normalizePfpType = (pfpType) => {
   if (pfpType === 'PFP1A' || pfpType === 'PFP1B') return 'PFP1'
   return pfpType || ''
