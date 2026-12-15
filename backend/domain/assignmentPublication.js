@@ -59,4 +59,16 @@ async function filterOutPublishedAssignments(supabaseAdmin, rows = []) {
   return keepPublishedAssignments(rows, data || [])
 }
 
-module.exports = { keepPublishedAssignments, filterOutPublishedAssignments }
+const isTruthyFlag = (value) => value === true || String(value).toLowerCase() === 'true'
+
+/**
+ * Un étudiant ne voit son attribution qu'une fois publiée, sauf si le stage
+ * a déjà un résultat (réussi, échec, arrêt). Même règle que le profil et la RLS.
+ */
+function isStudentVisibleResult(row) {
+  if (!row || !row.user_id) return false
+  if (row.status === 'published') return true
+  return isTruthyFlag(row.pfp_validee) || isTruthyFlag(row.pfp_echec) || isTruthyFlag(row.pfp_arret)
+}
+
+module.exports = { keepPublishedAssignments, filterOutPublishedAssignments, isStudentVisibleResult }
