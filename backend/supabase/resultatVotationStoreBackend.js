@@ -8,7 +8,10 @@ const {
 } = require('../middleware/auth')
 const { normalizePfpRequest } = require('../middleware/pfpAcademicPeriod')
 const { canReadAssignmentCounts } = require('../domain/votationAssignmentAccess')
-const { filterOutPublishedAssignments } = require('../domain/assignmentPublication')
+const {
+  filterOutPublishedAssignments,
+  isStudentVisibleResult
+} = require('../domain/assignmentPublication')
 const {
   OUT_OF_CHOICE_RANK,
   assignByWeightedChoices,
@@ -1495,7 +1498,9 @@ router.get('/student/:userId/:pfpType/:year', requireSelfParam('userId'), async 
 
     if (error) throw error
 
-    return res.json({ ok: true, result: data })
+    // L'étudiant ne voit son résultat qu'une fois publié (les admins voient tout).
+    const result = isAdmin(req.auth) || isStudentVisibleResult(data) ? data : null
+    return res.json({ ok: true, result })
   } catch (error) {
     console.error('❌ Erreur get student result:', error)
     return res.status(500).json({ ok: false, error: error.message })

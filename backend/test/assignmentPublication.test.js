@@ -36,3 +36,14 @@ test('une autre année ou un autre PFP ne protège pas la ligne', () => {
   )
   assert.equal(rows.length, 1)
 })
+
+const { isStudentVisibleResult } = require('../domain/assignmentPublication')
+
+test('le résultat d’un étudiant reste caché tant qu’il n’est pas publié', () => {
+  assert.equal(isStudentVisibleResult({ user_id: 'kim', status: 'assigned' }), false)
+  assert.equal(isStudentVisibleResult({ user_id: 'kim', status: 'draft' }), false)
+  assert.equal(isStudentVisibleResult({ user_id: 'kim', status: 'published' }), true)
+  assert.equal(isStudentVisibleResult({ user_id: 'kim', status: 'assigned', pfp_validee: true }), true)
+  assert.equal(isStudentVisibleResult({ user_id: null, status: null }), false)
+  assert.equal(isStudentVisibleResult(null), false)
+})
