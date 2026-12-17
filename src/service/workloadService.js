@@ -280,6 +280,38 @@ export function computePeriods(startTime, endTime) {
   return Math.min(Math.max(periods, 1), 3)
 }
 
+export function calculateAssignmentPreview(slot, selectedTeacherIds, currentTeacherWorkloads) {
+  if (!selectedTeacherIds || selectedTeacherIds.length === 0) {
+    return []
+  }
+
+  const periods = computePeriods(slot.startTime, slot.endTime)
+  if (periods === 0) {
+    return []
+  }
+
+  const isAtelier = isAtelierActivity(slot.activity_type)
+  const coefficient = getCoefficient(selectedTeacherIds.length, isAtelier)
+  const addedPeriods = periods * coefficient
+
+  return selectedTeacherIds.map(teacherId => {
+    const workload = currentTeacherWorkloads.get(teacherId)
+    const currentWeighted = workload?.currentWeighted ?? 0
+    const teacherName = workload?.name ?? 'Unknown Teacher'
+    const newWeighted = currentWeighted + addedPeriods
+    const isOverloaded = newWeighted > 100
+
+    return {
+      teacherId,
+      teacherName,
+      currentWeighted,
+      addedPeriods,
+      newWeighted,
+      isOverloaded
+    }
+  })
+}
+
 // ── Service principal ───────────────────────────────────
 
 class WorkloadService {

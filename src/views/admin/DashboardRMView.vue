@@ -180,7 +180,7 @@
                       severity="success"
                       :loading="assigningSlotIds.includes(String(row.slotId))"
                       :disabled="!row.selectedTeacherIds.length"
-                      @click="assignPostulationTeachers(row)"
+                      @click="showAssignmentPreview(row)"
                     />
                   </td>
                 </tr>
@@ -512,6 +512,49 @@
       </div>
     </div>
 
+    <Dialog v-model:visible="previewDialogVisible" header="Prévisualisation de la charge" :modal="true" :style="{ width: '90vw', maxWidth: '600px' }">
+      <div v-if="previewRow" class="preview-dialog">
+        <div class="mb-4">
+          <h4 class="my-2">{{ previewRow.courseTitle }}</h4>
+          <p class="text-500 text-sm">S{{ previewRow.weekNumber }} • {{ previewRow.dayLabel }} • {{ previewRow.timeRange }}</p>
+        </div>
+        <DataTable :value="previewAssignments" size="small" stripedRows>
+          <Column field="teacherName" header="Enseignant" />
+          <Column field="currentWeighted" header="Charge actuelle" style="width: 120px">
+            <template #body="{ data }">
+              <span :class="{ 'text-red-600': data.currentWeighted > 100 }">
+                {{ data.currentWeighted.toFixed(1) }}%
+              </span>
+            </template>
+          </Column>
+          <Column field="addedPeriods" header="Ajout" style="width: 100px">
+            <template #body="{ data }">
+              <strong>+{{ data.addedPeriods.toFixed(1) }}p</strong>
+            </template>
+          </Column>
+          <Column field="newWeighted" header="Nouveau total" style="width: 140px">
+            <template #body="{ data }">
+              <strong :class="{ 'text-red-600': data.isOverloaded }">{{ data.newWeighted.toFixed(1) }}%</strong>
+            </template>
+          </Column>
+          <Column header="Statut" style="width: 120px">
+            <template #body="{ data }">
+              <Tag v-if="data.isOverloaded" value="Surcharge" severity="danger" />
+              <Tag v-else value="OK" severity="success" />
+            </template>
+          </Column>
+        </DataTable>
+        <div v-if="previewAssignments.some(a => a.isOverloaded)" class="mt-4 p-3 bg-red-50 border border-red-200 border-round">
+          <i class="pi pi-info-circle text-red-600 mr-2"></i>
+          <span class="text-sm">{{ previewAssignments.filter(a => a.isOverloaded).length }} enseignant(s) dépasseront 100% de charge, mais l'affectation est possible.</span>
+        </div>
+        <div class="mt-4 flex gap-2 justify-content-end">
+          <Button label="Annuler" severity="secondary" @click="previewDialogVisible = false" />
+          <Button label="Confirmer l'assignation" severity="success" @click="confirmAssignment" />
+        </div>
+      </div>
+    </Dialog>
+
     <Toast />
   </AdminLayout>
 </template>
@@ -530,6 +573,9 @@ import Badge from 'primevue/badge';
 import Tag from 'primevue/tag';
 import Dropdown from 'primevue/dropdown';
 import MultiSelect from 'primevue/multiselect';
+import Dialog from 'primevue/dialog';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
 import planningService from '@/service/planningService';
 import academicYearService from '@/service/academicYearService';
 import { getMyModules, getModulesTeachers, calculateStats } from '@/service/rmDashboardService';
@@ -540,6 +586,7 @@ import {
   getRecentPostulationAssignments,
   undoPostulationAssignment
 } from '@/service/siPostulationAssignmentService';
+import workloadService, { calculateAssignmentPreview } from '@/service/workloadService';
 import { calculatePlanningHours, countPlanningTeacherConflicts, filterPlanningSlotsByModules } from '@/service/siDashboardAggregationService';
 import { useModules } from '@/composables/useModules';
 import { supabase } from '@/supabase';
@@ -591,6 +638,9 @@ const postulationRows = ref([]);
 const assigningSlotIds = ref([]);
 const recentPostulationAssignments = ref([]);
 const undoingAssignmentIds = ref([]);
+const previewDialogVisible = ref(false);
+const previewRow = ref(null);
+const previewAssignments = ref([]);
 
 // Mes cours (section planning enseignant)
 const loadingMySlots = ref(false);
@@ -605,6 +655,7 @@ const academicStartYear = ref(null);
 const activeAcademicYearId = ref(null);
 const activeYearClassCodes = ref(null);
 const planningSlotsSnapshot = ref([]);
+const teacherWorkloadMap = ref(new Map());
 
 function normalizeClassCode(value) {
   return String(value || '')
@@ -945,28 +996,57 @@ async function refreshRmPostulationVotes() {
   }
 }
 
-async function assignPostulationTeachers(row) {
+async function showAssignmentPreview(row) {
   const selectedIds = Array.isArray(row?.selectedTeacherIds) ? row.selectedTeacherIds.map(String) : [];
   if (!selectedIds.length) {
-    toast.add({ severity: 'warn', summary: 'Sélection requise', detail: 'Choisissez au moins un enseignant votant.', life: 3000 });
+    toast.add({ severity: 'warn', summary: 'Sélection requise', detail: 'Choisissez au least un enseignant votant.', life: 3000 });
     return;
   }
 
-  const selectedTeachers = (row?.voters || []).filter(v => selectedIds.includes(String(v.id)));
-  const teacherNames = selectedTeachers.map(v => v.name).filter(Boolean);
-  if (!teacherNames.length) {
-    toast.add({ severity: 'warn', summary: 'Sélection invalide', detail: 'Aucun enseignant sélectionné.', life: 3000 });
-    return;
-  }
+  if (!activeAcademicYearId.value) return;
 
+  try {
+    const workloadData = await workloadService.computeWorkload('all', activeAcademicYearId.value);
+    const workloadMap = new Map();
+    if (workloadData?.teachers) {
+      workloadData.teachers.forEach(t => {
+        workloadMap.set(String(t.teacher.id), { 
+          id: t.teacher.id, 
+          name: t.teacher.name, 
+          currentWeighted: t.totalWeightedPeriods 
+        });
+      });
+    }
+
+    const slotData = { 
+      startTime: row.startTime, 
+      endTime: row.endTime, 
+      activity_type: row.activity 
+    };
+
+    const preview = calculateAssignmentPreview(slotData, selectedIds, workloadMap);
+    previewAssignments.value = preview;
+    previewRow.value = row;
+    previewDialogVisible.value = true;
+  } catch (error) {
+    console.error('❌ Erreur calcul prévis:', error);
+    toast.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de calculer le prévis de charge.', life: 3500 });
+  }
+}
+
+async function confirmAssignment() {
+  if (!previewRow.value) return;
+  const row = previewRow.value;
+  const selectedIds = Array.isArray(row?.selectedTeacherIds) ? row.selectedTeacherIds.map(String) : [];
   const slotKey = String(row.slotId);
   assigningSlotIds.value = [...assigningSlotIds.value, slotKey];
+  previewDialogVisible.value = false;
 
   try {
     const assignment = await assignPostulationTeachersSecurely(row.slotId, selectedIds);
-    const teacherLabels = Array.isArray(assignment?.teacher_labels)
-      ? assignment.teacher_labels
-      : teacherNames;
+    const selectedTeachers = (row?.voters || []).filter(v => selectedIds.includes(String(v.id)));
+    const teacherNames = selectedTeachers.map(v => v.name).filter(Boolean);
+    const teacherLabels = Array.isArray(assignment?.teacher_labels) ? assignment.teacher_labels : teacherNames;
 
     toast.add({
       severity: 'success',
