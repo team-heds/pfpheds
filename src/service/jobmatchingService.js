@@ -1,0 +1,69 @@
+import { supabase } from '@/supabase'
+
+const TABLE = 'jobmatching_offers'
+
+/** Offres publiées et non échues (visiteur sans compte ou étudiant). */
+export async function fetchPublicOffers() {
+  const { data, error } = await supabase.rpc('jobmatching_public_offers')
+  if (error) throw error
+  return data || []
+}
+
+/** Institutions partenaires proposées dans le formulaire (nom et lieu seulement). */
+export async function fetchPartnerInstitutions() {
+  const { data, error } = await supabase.rpc('jobmatching_partner_institutions')
+  if (error) throw error
+  return data || []
+}
+
+/** Dépôt d'une offre depuis la page publique ; elle attend ensuite la validation. */
+export async function submitOffer(offer) {
+  const { error } = await supabase.rpc('submit_jobmatching_offer', { p_offer: offer })
+  if (error) throw error
+}
+
+/** Candidature d'un étudiant connecté. */
+export async function applyToOffer(offerId, message) {
+  const { data, error } = await supabase.rpc('apply_jobmatching_offer', { p_offer_id: offerId, p_message: message || null })
+  if (error) throw error
+  return data
+}
+
+// Administration -----------------------------------------------------------------------------
+
+export async function listOffersForReview() {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('*, applications:jobmatching_applications(count)')
+    .order('created_at', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  return (data || []).map((row) => ({ ...row, applicationsCount: row.applications?.[0]?.count || 0 }))
+}
+
+export async function reviewOffer(id, { status, reviewNote, deadline }, userId) {
+  const payload = { reviewed_by: userId || null, reviewed_at: new Date().toISOString() }
+  if (status !== undefined) payload.status = status
+  if (reviewNote !== undefined) payload.review_note = reviewNote?.trim() || null
+  if (deadline !== undefined) payload.deadline = deadline
+  const { data, error } = await supabase.from(TABLE).update(payload).eq('id', id).select('*').single()
+  if (error) throw error
+  return data
+}
+
+/** Nombre d'offres à valider ; 0 si la table n'est pas encore disponible. */
+export async function countPendingOffers() {
+  const { count, error } = await supabase.from(TABLE).select('id', { count: 'exact', head: true }).eq('status', 'pending')
+  if (error) {
+    console.warn('[Jobmatching] Offres à valider indisponibles.', error)
+    return 0
+  }
+  return count || 0
+}
+
+/** Message lisible pour une erreur renvoyée par les fonctions Supabase. */
+export function jobmatchingErrorMessage(error) {
+  if (!error) return ''
+  if (['22023', 'P0001', '23505', '42501'].includes(error.code) && error.message) return error.message
+  return 'L’envoi a échoué. Vérifiez votre connexion et réessayez ; si le problème continue, écrivez-nous.'
+}

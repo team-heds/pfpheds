@@ -4,6 +4,7 @@ const cors = require('cors')
 const rateLimit = require('express-rate-limit')
 const supabase = require('./supabaseClient')
 const { supabaseAdmin } = require('./supabaseClient')
+const { startJobmatchingNotifier } = require('./supabase/jobmatchingNotifier')
 const { createHealthRouter, createSupabaseReadinessCheck } = require('./observability/health')
 const { logStructured, upstreamErrorContext } = require('./observability/logger')
 const {
@@ -227,6 +228,7 @@ if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`)
     startAdminKpiSnapshotJob({ client: supabaseAdmin })
+    startJobmatchingNotifier({ client: supabaseAdmin })
   })
 }
 

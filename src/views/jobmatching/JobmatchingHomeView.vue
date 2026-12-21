@@ -1,34 +1,7 @@
 <template>
   <div class="jm" :class="{ 'jm--dark': isDark }">
     <div class="jm-top">
-      <header class="jm-wrap jm-header">
-        <div class="jm-nav">
-          <a href="#" class="jm-brand">
-            <span class="jm-brand__mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 13l4 4 10-10" /></svg>
-            </span>
-            <span class="jm-brand__name">jobmatching</span>
-            <span class="jm-brand__sub">HEdS · physio</span>
-          </a>
-          <nav class="jm-nav__links" aria-label="Navigation principale">
-            <a href="#offres">Offres</a>
-            <a href="#domaines">Domaines</a>
-            <a href="#matching">Matching</a>
-            <a href="#publier">Institutions</a>
-            <a href="#publier" class="jm-btn jm-btn--yellow jm-btn--sm">Publier une offre</a>
-            <button
-              type="button"
-              class="jm-theme"
-              :aria-label="isDark ? 'Passer en mode clair' : 'Passer en mode sombre'"
-              :aria-pressed="isDark ? 'true' : 'false'"
-              @click="toggleTheme"
-            >
-              <svg v-if="isDark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.5 12h-2M21.5 12h-2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></svg>
-              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
-            </button>
-          </nav>
-        </div>
-      </header>
+      <JobmatchingHeader />
 
       <section class="jm-wrap jm-hero">
         <h1 class="jm-hero__title">
@@ -39,7 +12,7 @@
           Toujours à jour&nbsp;: une offre disparaît à sa date limite.
         </p>
 
-        <form class="jm-search" role="search" @submit.prevent>
+        <form class="jm-search" role="search" @submit.prevent="goToOffers">
           <label class="jm-search__field jm-search__field--wide">
             <span class="jm-search__icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -55,7 +28,7 @@
             </span>
             <span class="jm-search__text">
               <span class="jm-search__label">Canton</span>
-              <input type="text" placeholder="Tous" />
+              <input v-model="cantonQuery" type="text" placeholder="Tous" autocomplete="off" />
             </span>
           </label>
           <label class="jm-search__field">
@@ -64,7 +37,7 @@
             </span>
             <span class="jm-search__text">
               <span class="jm-search__label">Type</span>
-              <input type="text" placeholder="Emploi, remplacement…" />
+              <input v-model="typeQuery" type="text" placeholder="Emploi, remplacement…" autocomplete="off" />
             </span>
           </label>
           <button type="submit" class="jm-search__submit">Rechercher</button>
@@ -76,9 +49,9 @@
           </span>
           <span class="jm-float__strong">Partenaire HEdS</span>
         </div>
-        <div class="jm-float jm-float--right" aria-hidden="true">
+        <div v-if="nextClosing" class="jm-float jm-float--right" aria-hidden="true">
           <span class="jm-float__small">Ferme dans</span>
-          <span class="jm-float__big">3 jours</span>
+          <span class="jm-float__big">{{ nextClosing }}</span>
         </div>
       </section>
 
@@ -96,7 +69,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path :d="domain.icon" /></svg>
           </span>
           <span class="jm-domain__label">{{ domain.label }}</span>
-          <span class="jm-domain__count">{{ domain.count }} offres</span>
+          <span class="jm-domain__count">{{ domain.count }} {{ domain.count === 1 ? 'offre' : 'offres' }}</span>
         </button>
       </div>
     </div>
@@ -126,13 +99,14 @@
       <div class="jm-list">
         <div class="jm-list__head">
           <div class="jm-list__title">
-            <h2>{{ selectedDomain || 'Ferment bientôt' }}</h2>
-            <span class="jm-count">{{ selectedDomain ? visibleOffers.length : totalOffers }}</span>
+            <h2>{{ selectedDomain || (hasSearch ? 'Résultats' : 'Ferment bientôt') }}</h2>
+            <span class="jm-count">{{ filteredOffers.length }}</span>
           </div>
           <span class="jm-sort">Trier&nbsp;: <strong>date limite</strong></span>
         </div>
 
-        <div class="jm-grid">
+        <p v-if="loading" class="jm-empty" role="status">Chargement des offres…</p>
+        <div v-else class="jm-grid">
           <article v-for="offer in visibleOffers" :key="offer.id" class="jm-job">
             <div class="jm-job__panel">
               <div class="jm-job__row">
@@ -163,14 +137,22 @@
                 <strong>{{ offer.rate }}</strong>
                 <span>{{ offer.place }}</span>
               </span>
-              <a href="#" class="jm-btn jm-btn--outline jm-btn--sm">Voir</a>
+              <button type="button" class="jm-btn jm-btn--outline jm-btn--sm" @click="openOffer(offer)">Voir</button>
             </div>
           </article>
         </div>
-        <p v-if="!visibleOffers.length" class="jm-empty">
-          Aucune offre ne correspond à ces filtres. Retire un filtre pour en voir plus.
+        <p v-if="!loading && !visibleOffers.length" class="jm-empty">
+          {{ offers.length ? 'Aucune offre ne correspond à ces filtres. Retire un filtre pour en voir plus.' : 'Aucune offre ouverte pour le moment. Les institutions publient leurs places tout au long de l’année.' }}
         </p>
-        <p class="jm-note">Offres et chiffres d’exemple pour la maquette.</p>
+        <button
+          v-if="filteredOffers.length > visibleOffers.length"
+          type="button"
+          class="jm-btn jm-btn--outline jm-more"
+          @click="showAll = true"
+        >
+          Voir les {{ filteredOffers.length }} offres
+        </button>
+        <p v-if="demo" class="jm-note">Offres d’exemple : les offres réelles n’ont pas pu être chargées.</p>
       </div>
     </section>
 
@@ -180,7 +162,10 @@
           <div class="jm-stack">
             <div class="jm-stack__back jm-stack__back--gray" aria-hidden="true"></div>
             <div class="jm-stack__back jm-stack__back--yellow" aria-hidden="true"></div>
-            <article class="jm-card" :class="swipeClass">
+            <article v-if="!currentCard" class="jm-card jm-card--empty">
+              <p class="jm-body jm-body--sm">Les cartes apparaîtront dès que des offres seront publiées.</p>
+            </article>
+            <article v-else class="jm-card" :class="swipeClass">
               <div class="jm-card__photo">Photo de l’institution</div>
               <div class="jm-card__body">
                 <span class="jm-job__inst">{{ currentCard.institution }}</span>
@@ -216,8 +201,8 @@
         <h2 class="jm-panel__title">Vous recrutez des physios&nbsp;?</h2>
         <p class="jm-body">Partenaire de la HEdS ou non, publiez vos places chaque année sans créer de compte.</p>
         <div class="jm-panel__actions">
-          <a href="#" class="jm-btn jm-btn--yellow">Mettre à jour mes offres</a>
-          <a href="#" class="jm-btn jm-btn--outline">Proposer mon institution</a>
+          <router-link to="/jobmatching/publier" class="jm-btn jm-btn--yellow">Publier une offre</router-link>
+          <router-link :to="{ path: '/jobmatching/publier', query: { institution: 'autre' } }" class="jm-btn jm-btn--outline">Mon institution n’est pas partenaire</router-link>
         </div>
       </div>
       <div v-for="step in steps" :key="step.n" class="jm-panel">
@@ -235,45 +220,104 @@
         <p class="jm-small">Haute École de Santé · HES-SO Valais-Wallis · Filière physiothérapie</p>
       </div>
     </footer>
+
+    <dialog ref="offerDialog" class="jm-dialog" aria-labelledby="jm-dialog-title" @close="selected = null" @click.self="closeOffer">
+      <div v-if="selected" class="jm-dialog__inner">
+        <div class="jm-dialog__head">
+          <div class="jm-tags">
+            <span class="jm-tag" :class="selected.partner ? 'jm-tag--partner' : 'jm-tag--other'">
+              {{ selected.partner ? 'Partenaire HEdS' : 'Non partenaire' }}
+            </span>
+            <span class="jm-tag">{{ selected.type }}</span>
+            <span class="jm-tag">{{ selected.domain }}</span>
+          </div>
+          <button type="button" class="jm-dialog__close" aria-label="Fermer" @click="closeOffer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <p class="jm-job__inst">{{ selected.institution }}</p>
+        <h2 id="jm-dialog-title" class="jm-dialog__title">{{ selected.title }}</h2>
+        <dl class="jm-facts">
+          <div><dt>Lieu</dt><dd>{{ selected.place }}</dd></div>
+          <div><dt>Taux et durée</dt><dd>{{ selected.rate }}</dd></div>
+          <div v-if="selected.startsOn"><dt>Début</dt><dd>{{ longDate(selected.startsOn) }}</dd></div>
+          <div><dt>Date limite</dt><dd>{{ selected.deadline ? longDate(selected.deadline) : selected.until }}</dd></div>
+        </dl>
+        <p v-if="selected.description" class="jm-dialog__text">{{ selected.description }}</p>
+
+        <div class="jm-apply">
+          <template v-if="demo">
+            <p class="jm-small">Offre d’exemple : la candidature n’est pas disponible.</p>
+          </template>
+          <template v-else-if="selected.applicationMode === 'email' && selected.contactEmail">
+            <a class="jm-btn jm-btn--yellow" :href="`mailto:${selected.contactEmail}?subject=${encodeURIComponent('Candidature : ' + selected.title)}`">Postuler par e-mail</a>
+            <span class="jm-small">{{ selected.contactEmail }}</span>
+          </template>
+          <template v-else-if="selected.applicationMode === 'lien' && selected.applyUrl">
+            <a class="jm-btn jm-btn--yellow" :href="selected.applyUrl" target="_blank" rel="noopener noreferrer">Postuler sur le site de l’institution</a>
+          </template>
+          <template v-else-if="applied[selected.id]">
+            <p class="jm-apply__done" role="status">Candidature envoyée. Tu la retrouves dans ton profil, avec son suivi.</p>
+          </template>
+          <template v-else-if="isLoggedIn">
+            <label class="jm-field">
+              <span>Un mot pour l’institution (facultatif)</span>
+              <textarea v-model="applyMessage" rows="3" maxlength="2000" placeholder="Tes disponibilités, ce qui t’intéresse dans ce poste…"></textarea>
+            </label>
+            <button type="button" class="jm-btn jm-btn--yellow" :disabled="applying" @click="apply">
+              {{ applying ? 'Envoi…' : 'Postuler avec mon compte HEdS' }}
+            </button>
+          </template>
+          <template v-else>
+            <router-link class="jm-btn jm-btn--yellow" :to="{ path: '/home', query: { redirect: '/jobmatching' } }">Me connecter pour postuler</router-link>
+            <span class="jm-small">Avec ton compte HEdS : la candidature et son suivi restent dans ton profil.</span>
+          </template>
+          <p v-if="applyError" class="jm-apply__error" role="alert">{{ applyError }}</p>
+        </div>
+      </div>
+    </dialog>
   </div>
 </template>
 
 <script>
 import './jobmatching-fonts.css'
-import {
-  DOMAINS,
-  INSTITUTION_STEPS,
-  OFFER_TYPES,
-  OFFERS,
-  PARTNER_STATUSES,
-  TOTAL_OFFERS,
-  filterOffers,
-} from './jobmatchingDemo'
+import './jobmatching-theme.css'
+import JobmatchingHeader from './JobmatchingHeader.vue'
+import { useJobmatchingTheme } from './useJobmatchingTheme'
+import { INSTITUTION_STEPS, OFFERS as DEMO_OFFERS, OFFER_TYPES, PARTNER_STATUSES, filterOffers } from './jobmatchingDemo'
+import { countByDomain, formatLongDate, toOfferCard } from './jobmatchingCatalog'
+import { applyToOffer, fetchPublicOffers, jobmatchingErrorMessage } from '@/service/jobmatchingService'
+import { useAuthStore } from '@/stores/authStore'
 
-const THEME_KEY = 'jobmatching-theme'
+const PAGE_SIZE = 6
 
-// Thème choisi par la personne, sinon celui de son système.
-function initialDark() {
-  if (typeof window === 'undefined') return false
-  try {
-    const stored = window.localStorage.getItem(THEME_KEY)
-    if (stored === 'dark' || stored === 'light') return stored === 'dark'
-  } catch {
-    // stockage indisponible (navigation privée stricte) : on suit le système
-  }
-  return Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-}
+const normalize = (value) =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
 
 export default {
   name: 'JobmatchingHomeView',
+  components: { JobmatchingHeader },
+  setup() {
+    const { isDark } = useJobmatchingTheme()
+    const authStore = useAuthStore()
+    return { isDark, authStore }
+  },
   data() {
     return {
       query: '',
-      domains: DOMAINS,
+      cantonQuery: '',
+      typeQuery: '',
+      offers: [],
+      loading: true,
+      demo: false,
+      showAll: false,
       offerTypes: OFFER_TYPES,
       partnerStatuses: PARTNER_STATUSES,
       steps: INSTITUTION_STEPS,
-      totalOffers: TOTAL_OFFERS,
       selectedDomain: null,
       types: Object.fromEntries(OFFER_TYPES.map((type) => [type, true])),
       statuses: Object.fromEntries(PARTNER_STATUSES.map((status) => [status, true])),
@@ -281,19 +325,51 @@ export default {
       cardIndex: 0,
       favCount: 0,
       swipeDirection: 0,
-      isDark: initialDark(),
+      selected: null,
+      applyMessage: '',
+      applying: false,
+      applyError: '',
+      applied: {},
     }
   },
   computed: {
-    visibleOffers() {
-      return filterOffers(OFFERS, {
+    isLoggedIn() {
+      return Boolean(this.authStore.isLoggedIn)
+    },
+    domains() {
+      return countByDomain(this.offers)
+    },
+    hasSearch() {
+      return Boolean(this.query.trim() || this.cantonQuery.trim() || this.typeQuery.trim())
+    },
+    filteredOffers() {
+      const words = normalize(this.query)
+      const canton = normalize(this.cantonQuery)
+      const type = normalize(this.typeQuery)
+      return filterOffers(this.offers, {
         domain: this.selectedDomain,
         types: this.types,
         statuses: this.statuses,
-      }).slice(0, 6)
+      }).filter((offer) => {
+        if (words && !normalize(`${offer.title} ${offer.institution} ${offer.place}`).includes(words)) return false
+        if (canton && !normalize(offer.place).includes(canton)) return false
+        if (type && !normalize(offer.type).includes(type)) return false
+        return true
+      })
+    },
+    visibleOffers() {
+      return this.showAll ? this.filteredOffers : this.filteredOffers.slice(0, PAGE_SIZE)
     },
     currentCard() {
-      return OFFERS[this.cardIndex % OFFERS.length]
+      if (!this.offers.length) return null
+      return this.offers[this.cardIndex % this.offers.length]
+    },
+    nextClosing() {
+      const days = this.offers.map((offer) => offer.daysLeft).filter((value) => Number.isFinite(value))
+      if (!days.length) return this.demo ? '3 jours' : ''
+      const next = Math.min(...days)
+      if (next <= 0) return 'aujourd’hui'
+      return next === 1 ? '1 jour' : `${next} jours`
     },
     swipeClass() {
       if (this.swipeDirection > 0) return 'is-out-right'
@@ -301,23 +377,64 @@ export default {
       return ''
     },
   },
+  watch: {
+    selectedDomain() {
+      this.showAll = false
+    },
+  },
   mounted() {
     document.title = 'jobmatching · HEdS physiothérapie'
+    this.load()
   },
   beforeUnmount() {
     clearTimeout(this.swipeTimer)
   },
   methods: {
-    toggleTheme() {
-      this.isDark = !this.isDark
+    async load() {
+      this.loading = true
       try {
-        window.localStorage.setItem(THEME_KEY, this.isDark ? 'dark' : 'light')
-      } catch {
-        // le choix ne sera simplement pas mémorisé
+        const rows = await fetchPublicOffers()
+        this.offers = rows.map((row) => toOfferCard(row))
+        this.demo = false
+      } catch (error) {
+        console.warn('[Jobmatching] Offres réelles indisponibles, affichage des offres d’exemple.', error)
+        this.offers = DEMO_OFFERS
+        this.demo = true
+      } finally {
+        this.loading = false
       }
+    },
+    longDate(iso) {
+      return formatLongDate(iso)
     },
     toggleDomain(label) {
       this.selectedDomain = this.selectedDomain === label ? null : label
+    },
+    goToOffers() {
+      this.showAll = false
+      document.getElementById('offres')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    },
+    openOffer(offer) {
+      this.selected = offer
+      this.applyMessage = ''
+      this.applyError = ''
+      this.$refs.offerDialog?.showModal?.()
+    },
+    closeOffer() {
+      this.$refs.offerDialog?.close?.()
+    },
+    async apply() {
+      if (!this.selected || this.applying) return
+      this.applying = true
+      this.applyError = ''
+      try {
+        await applyToOffer(this.selected.id, this.applyMessage)
+        this.applied = { ...this.applied, [this.selected.id]: true }
+      } catch (error) {
+        this.applyError = jobmatchingErrorMessage(error)
+      } finally {
+        this.applying = false
+      }
     },
     swipe(direction) {
       if (this.swipeDirection !== 0) return
@@ -334,64 +451,6 @@ export default {
 </script>
 
 <style scoped>
-.jm {
-  --jm-yellow: #f3c300;
-  --jm-ink: #26231c;
-  --jm-muted: #57544b;
-  --jm-soft: #6a675e;
-  --jm-line: #ebeae5;
-  --jm-panel: #f4f3ef;
-  --jm-bg: #f7f7f5;
-  --jm-surface: #fff;
-  --jm-surface-2: #efeee9;
-  --jm-line-strong: #d3d1c9;
-  --jm-placeholder: #8a867c;
-  --jm-yellow-hover: #e2b500;
-  --jm-on-yellow: #26231c;
-  --jm-shadow: 30, 28, 20;
-  --jm-glow: 0.22;
-  color-scheme: light;
-  --jm-display: 'Bw Quinta Pro', 'Poppins', system-ui, sans-serif;
-  --jm-text: 'Corporative Sans', 'Poppins', system-ui, sans-serif;
-  min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--jm-bg);
-  color: var(--jm-ink);
-  font-family: var(--jm-text);
-}
-
-.jm a { color: var(--jm-ink); }
-.jm :is(a, button, input):focus-visible { outline: 3px solid var(--jm-yellow); outline-offset: 3px; }
-.jm h1, .jm h2, .jm h3, .jm p { margin: 0; color: inherit; }
-
-.jm-wrap { max-width: 1240px; margin: 0 auto; padding-inline: 24px; box-sizing: border-box; }
-.jm-top { background: radial-gradient(900px 420px at 50% -120px, rgba(243, 195, 0, var(--jm-glow)) 0%, rgba(243, 195, 0, 0) 70%); }
-
-/* En-tête */
-.jm-header { padding-top: 20px; }
-.jm-nav {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 10px 10px 22px; background: var(--jm-surface); border: 1px solid var(--jm-line); border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(var(--jm-shadow), 0.05);
-}
-.jm-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.jm-brand__mark { width: 30px; height: 30px; border-radius: 9px; background: var(--jm-yellow); display: grid; place-items: center; }
-.jm-brand__name { font-family: var(--jm-display); font-weight: 900; font-size: 21px; }
-.jm-brand__sub { font-size: 13px; color: var(--jm-soft); }
-.jm-nav__links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.jm-nav__links > a:not(.jm-btn) { padding: 10px 14px; text-decoration: none; font-weight: 500; }
-.jm-nav__links > .jm-btn { margin-left: 6px; }
-
-/* Boutons */
-.jm-btn {
-  display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
-  min-height: 48px; padding: 0 26px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 17px; box-sizing: border-box;
-}
-.jm-btn--sm { min-height: 42px; padding: 0 20px; font-size: 15px; }
-.jm-btn--yellow { background: var(--jm-yellow); }
-.jm-btn--yellow:hover { background: var(--jm-yellow-hover); }
-.jm-btn--outline { border: 1px solid var(--jm-ink); }
-.jm-btn--outline:hover { background: var(--jm-panel); }
 
 /* Héros */
 .jm-hero { position: relative; padding-top: 72px; padding-bottom: 40px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; }
@@ -479,9 +538,6 @@ export default {
 .jm-job__inst { margin-top: 8px; font-size: 14px; color: var(--jm-muted); }
 .jm-job__title { font-family: var(--jm-display); font-weight: 700; font-size: 23px; line-height: 1.12; }
 .jm-tags { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; }
-.jm-tag { padding: 5px 11px; border: 1px solid var(--jm-line-strong); border-radius: 999px; font-size: 13px; font-weight: 500; }
-.jm-tag--partner { background: var(--jm-yellow); border-color: var(--jm-yellow); font-weight: 700; }
-.jm-tag--other { background: var(--jm-surface); }
 .jm-job__foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 10px 8px 12px; }
 .jm-job__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .jm-job__meta strong { font-size: 16px; }
@@ -525,7 +581,6 @@ export default {
 .jm-display { font-family: var(--jm-display); font-weight: 900; font-size: clamp(36px, 4.4vw, 56px); line-height: 1; letter-spacing: -0.03em; }
 .jm-body { font-size: 18px; line-height: 1.55; color: var(--jm-muted); max-width: 480px; }
 .jm-body--sm { font-size: 16px; line-height: 1.5; }
-.jm-small { font-size: 14px; color: var(--jm-soft); }
 
 /* Institutions */
 .jm-institutions { padding-top: 72px; padding-bottom: 72px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
@@ -537,42 +592,34 @@ export default {
 .jm-step { width: 44px; height: 44px; border-radius: 999px; background: var(--jm-yellow); display: grid; place-items: center; font-family: var(--jm-display); font-weight: 900; font-size: 20px; }
 .jm-panel__step { margin-top: auto !important; font-family: var(--jm-display); font-weight: 700; font-size: 22px; }
 
-/* Pied de page */
-.jm-footer { border-top: 1px solid var(--jm-line); }
-.jm-footer__inner { padding-top: 36px; padding-bottom: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-.jm-signature { font-family: var(--jm-display); font-size: 30px; }
-.jm-signature__light { font-weight: 300; }
-.jm-signature__bold { font-weight: 900; }
-.jm-signature__dot { font-weight: 900; color: var(--jm-yellow); }
 
-/* Mode sombre : mêmes rôles, valeurs chaudes et sombres. Le texte posé sur le
-   jaune reste foncé (--jm-on-yellow) pour garder le contraste. */
-.jm.jm--dark {
-  --jm-ink: #f2f0e8;
-  --jm-muted: #c9c5b8;
-  --jm-soft: #a9a598;
-  --jm-line: #34322b;
-  --jm-line-strong: #4a473e;
-  --jm-panel: #25241f;
-  --jm-bg: #121110;
-  --jm-surface: #1c1b18;
-  --jm-surface-2: #2c2b25;
-  --jm-placeholder: #878377;
-  --jm-yellow-hover: #ffd21f;
-  --jm-shadow: 0, 0, 0;
-  --jm-glow: 0.12;
-  color-scheme: dark;
-}
-.jm :is(.jm-btn--yellow, .jm-highlight, .jm-search__submit, .jm-brand__mark, .jm-float__check, .jm-date--soon,
-  .jm-save.is-saved, .jm-tag--partner, .jm-round--yellow, .jm-step, .jm-domain.is-active .jm-domain__icon) { color: var(--jm-on-yellow); }
-.jm { transition: background-color 0.25s ease, color 0.25s ease; }
 
-/* Bouton clair / sombre */
-.jm-theme {
-  width: 42px; height: 42px; margin-left: 6px; border: 1px solid var(--jm-line); border-radius: 999px;
-  background: var(--jm-surface); color: var(--jm-ink); display: grid; place-items: center; cursor: pointer;
+/* Détail d’une offre */
+.jm-more { align-self: center; margin-top: 4px; background: transparent; color: var(--jm-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.jm-job__foot .jm-btn { background: transparent; color: var(--jm-ink); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.jm-card--empty { display: grid; place-items: center; padding: 32px; text-align: center; }
+.jm-dialog {
+  width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--jm-line);
+  border-radius: 28px; background: var(--jm-surface); color: var(--jm-ink); box-shadow: 0 30px 80px rgba(var(--jm-shadow), 0.3);
 }
-.jm-theme:hover { border-color: var(--jm-yellow); }
+.jm-dialog::backdrop { background: rgba(18, 17, 16, 0.55); backdrop-filter: blur(2px); }
+.jm-dialog__inner { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
+.jm-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.jm-dialog__close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid var(--jm-line); border-radius: 999px; background: var(--jm-surface); color: var(--jm-ink); display: grid; place-items: center; cursor: pointer; }
+.jm-dialog__title { font-family: var(--jm-display); font-weight: 900; font-size: clamp(26px, 4vw, 34px); line-height: 1.05; letter-spacing: -0.02em; }
+.jm-dialog__text { font-size: 16px; line-height: 1.6; color: var(--jm-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.jm-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 0; padding: 16px; background: var(--jm-panel); border-radius: 18px; }
+.jm-facts dt { font-size: 12px; font-weight: 700; color: var(--jm-soft); }
+.jm-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 500; }
+.jm-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--jm-line); }
+.jm-apply .jm-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.jm-apply .jm-btn:disabled { opacity: 0.6; cursor: progress; }
+.jm-apply__done { padding: 12px 16px; border-radius: 14px; background: var(--jm-panel); font-weight: 500; }
+.jm-apply__error { flex-basis: 100%; color: #b3261e; font-weight: 500; }
+.jm--dark .jm-apply__error { color: #ffb4ab; }
+.jm-field { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: var(--jm-soft); }
+.jm-field textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--jm-line-strong); border-radius: 14px; background: var(--jm-bg); color: var(--jm-ink); font: inherit; font-size: 16px; font-weight: 400; resize: vertical; }
+.jm-field textarea:focus-visible { outline: 3px solid var(--jm-yellow); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .jm-float { display: none; }
@@ -580,8 +627,6 @@ export default {
 }
 
 @media (max-width: 640px) {
-  .jm-nav { border-radius: 24px; padding: 12px 14px; }
-  .jm-nav__links > a:not(.jm-btn) { display: none; }
   .jm-hero { padding-top: 48px; }
   .jm-search__field { border-left: 0; border-top: 1px solid var(--jm-line); flex-basis: 100%; }
   .jm-search__field--wide { border-top: 0; }
@@ -590,10 +635,11 @@ export default {
   .jm-domains { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .jm-domain { padding: 14px; }
   .jm-match { padding: 28px 20px 48px; border-radius: 28px; }
+  .jm-dialog__inner { padding: 22px 18px; }
+  .jm-facts { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jm { transition: none; }
   .jm-job, .jm-card, .jm-domain { transition: none; }
   .jm-job:hover { transform: none; }
 }

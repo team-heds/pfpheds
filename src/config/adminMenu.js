@@ -81,6 +81,7 @@ export default [
     items: [
       // Dashboard
       { label: 'Dashboard PFP', icon: 'pi pi-chart-bar', to: '/admin/dashboard-pfp' },
+      { label: 'Jobmatching', icon: 'pi pi-briefcase', to: '/admin/jobmatching' },
 
       // Données de base
       {

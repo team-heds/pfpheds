@@ -1,5 +1,6 @@
-// Données d'exemple de la homepage jobmatching (maquette).
-// À remplacer par les offres partagées par les institutions (table à créer côté Supabase).
+// Données d'exemple de la homepage jobmatching : affichées seulement si les offres réelles
+// (table public.jobmatching_offers) ne peuvent pas être chargées, par exemple en local avant
+// la migration 20261221130000_jobmatching_offers.sql.
 
 export const DOMAINS = [
   {
@@ -107,9 +108,9 @@ export const OFFERS = [
 ]
 
 export const INSTITUTION_STEPS = [
-  { n: 1, title: 'Choisissez votre nom', text: 'Dans la liste des institutions partenaires.' },
-  { n: 2, title: 'Entrez le code', text: 'Reçu à l’adresse e-mail que la HEdS connaît.' },
-  { n: 3, title: 'Ajoutez vos places', text: 'Avec leur date limite. Elles partent toutes seules.' },
+  { n: 1, title: 'Choisissez votre institution', text: 'Dans la liste des partenaires HEdS, ou indiquez son nom. Sans compte.' },
+  { n: 2, title: 'Décrivez la place', text: 'Type, domaine, taux et date limite : trois minutes suffisent.' },
+  { n: 3, title: 'La HEdS valide', text: 'L’offre paraît après relecture, puis part toute seule à sa date limite.' },
 ]
 
 export function filterOffers(offers, { domain = null, types = {}, statuses = {} } = {}) {
