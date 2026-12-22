@@ -81,8 +81,8 @@ describe('responsive navigation contract', () => {
     await mountNavbar()
     const navigation = wrapper.get('nav[aria-label="Navigation principale"]')
     const primaryLinks = navigation.findAll('.center-menu a')
-    expect(primaryLinks.map(link => link.attributes('aria-label'))).toEqual(['Accueil', 'Institutions', 'Votation', 'Carte'])
-    expect(primaryLinks.map(link => link.attributes('href'))).toEqual(['/feed', '/institution', '/votation_pfp1b', '/map'])
+    expect(primaryLinks.map(link => link.attributes('aria-label'))).toEqual(['Accueil', 'Institutions', 'Votation', 'Carte', 'Jobmatching'])
+    expect(primaryLinks.map(link => link.attributes('href'))).toEqual(['/feed', '/institution', '/votation_pfp1b', '/map', '/jobmatching'])
     expect(navigation.get('a[href="/feed"]').attributes('aria-current')).toBe('page')
     expect(navigation.get('a[href="/votation_pfp1b"]').attributes('aria-current')).toBeUndefined()
 

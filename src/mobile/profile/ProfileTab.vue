@@ -179,6 +179,8 @@ import { useMobileStoriesStore } from '@/mobile/home/mobileStoriesStore'
 import { initialsOf } from '@/mobile/home/postMedia'
 import { useMobileInstitutionsStore } from '@/mobile/institutions/mobileInstitutionsStore'
 import { useMobileProfileStore } from '@/mobile/profile/mobileProfileStore'
+import { canSeeJobmatching } from '@/utils/jobmatchingAudience'
+import { useJobmatchingProfileSummary } from '@/views/jobmatching/useJobmatchingProfileSummary'
 import MyStagesView from '@/mobile/institutions/MyStagesView.vue'
 import ContactInstitutionNotice from '@/components/user/details/ContactInstitutionNotice.vue'
 import { badgeIcon, displayNameOf, featuredChallenges, formatNumber, houseOf, levelSummary } from '@/mobile/profile/profileHelpers'
@@ -230,10 +232,17 @@ const VIEWS = [
   { key: 'progress', label: 'Progression' },
 ]
 const settingsLink = { key: 'settings', icon: 'settings', label: 'Réglages', detail: 'Photo, notifications, thème, déconnexion', run: () => shell.open('reglages') }
-const pfpLinks = [
+// Jobmatching : étudiants physio et administration (voir canSeeJobmatching).
+const showJobmatching = computed(() => canSeeJobmatching(userStore.profile))
+const jobSummary = useJobmatchingProfileSummary()
+watch(showJobmatching, (show) => {
+  if (show && !jobSummary.loaded.value && !jobSummary.loading.value) void jobSummary.load()
+}, { immediate: true })
+const pfpLinks = computed(() => [
   { key: 'documents', icon: 'folder', label: 'Documents PFP', detail: 'Guides, formulaires et évaluations', run: () => { institutionsView.view = 'documents'; router.push('/institution') } },
+  showJobmatching.value && { key: 'jobmatching', icon: 'heart', label: 'Jobmatching', detail: jobSummary.detail.value, run: () => router.push('/jobmatching/mon-espace') },
   settingsLink,
-]
+].filter(Boolean))
 const progressLinks = [
   gamificationFeatures.mentoring && { key: 'mentoring', icon: 'users', label: 'Mes créneaux de mentorat', detail: 'Créneaux proposés ou réservés', run: () => router.push('/mentorat') },
   { key: 'history', icon: 'star', label: 'Ma progression en détail', detail: 'Historique des points, quêtes et objectifs', run: () => router.push('/gamification-profile') },

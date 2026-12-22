@@ -50,6 +50,8 @@
 .jm-nav__links > a:not(.jm-btn) { padding: 10px 14px; text-decoration: none; font-weight: 500; border-radius: 999px; }
 .jm-nav__links > a.router-link-exact-active:not(.jm-btn) { background: var(--jm-panel); font-weight: 700; }
 .jm-nav__links > .jm-btn { margin-left: 6px; }
+.jm-nav__links > a.jm-nav__platform { display: inline-flex; align-items: center; gap: 4px; color: var(--jm-soft); }
+.jm-nav__links > a.jm-nav__platform:hover { color: inherit; }
 
 /* Boutons */
 .jm-btn {

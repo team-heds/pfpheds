@@ -13,6 +13,7 @@
           <CardNameProfile />
           <ContactInstitutionNotice :userId="effectiveUserId" />
           <VotationResultProfil :userId="effectiveUserId" class="w-full" />
+          <JobmatchingProfileCard :userId="effectiveUserId" />
           <!-- Résumé du stage utilisateur -->
           <ResumStageUserProfile :userProfile="userProfile" :userId="effectiveUserId" class="w-full" />
           <!-- On passe l'ID de l'utilisateur au composant -->
@@ -68,6 +69,7 @@ import LeftSidebar from '@/components/social/library/LeftSidebar.vue';
 import RightSidebar from '@/components/social/library/RightSidebar.vue';
 import VotationResultProfil from '@/components/user/details/VotationResultProfil.vue'
 import ContactInstitutionNotice from '@/components/user/details/ContactInstitutionNotice.vue'
+import JobmatchingProfileCard from '@/components/user/details/JobmatchingProfileCard.vue'
 import SocialThreeColumnLayout from '@/components/common/layouts/SocialThreeColumnLayout.vue'
 
 const props = defineProps({

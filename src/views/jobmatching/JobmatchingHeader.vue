@@ -14,6 +14,11 @@
         <router-link to="/jobmatching/matching">Matching</router-link>
         <a :href="`${base}#publier`">Institutions</a>
         <router-link v-if="loggedIn" to="/jobmatching/mon-espace">Mon espace</router-link>
+        <router-link v-if="loggedIn" to="/feed" class="jm-nav__platform">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          Retour à hedsvs
+        </router-link>
+        <router-link v-else :to="{ path: '/home', query: { redirect: route.fullPath } }" class="jm-nav__platform">Se connecter</router-link>
         <router-link to="/jobmatching/publier" class="jm-btn jm-btn--yellow jm-btn--sm">Publier une offre</router-link>
         <button
           type="button"
