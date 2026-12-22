@@ -1,0 +1,13 @@
+/*
+ * Polices de la charte HES-SO Valais-Wallis (Bw Quinta Pro pour les titres,
+ * Corporative Sans pour le texte). Ce sont des polices sous licence : elles ne
+ * sont PAS versionnées (le dépôt est public). Copier les fichiers .otf dans
+ * public/fonts/hes-so/ (dossier ignoré par git) en local et sur le serveur.
+ * Sans ces fichiers, la page retombe sur Poppins.
+ */
+@font-face { font-family: 'Bw Quinta Pro'; src: url('/fonts/hes-so/BwQuintaPro-Light.otf') format('opentype'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Bw Quinta Pro'; src: url('/fonts/hes-so/BwQuintaPro-Bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Bw Quinta Pro'; src: url('/fonts/hes-so/BwQuintaPro-Black.otf') format('opentype'); font-weight: 900; font-display: swap; }
+@font-face { font-family: 'Corporative Sans'; src: url('/fonts/hes-so/CorporativeSans-Book.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Corporative Sans'; src: url('/fonts/hes-so/CorporativeSans-Medium.otf') format('opentype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Corporative Sans'; src: url('/fonts/hes-so/CorporativeSans-Bold.otf') format('opentype'); font-weight: 700; font-display: swap; }

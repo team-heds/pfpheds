@@ -52,6 +52,9 @@ export default [
   { path: '/admin/alpinphysio/site', component: () => import('@/views/admin/alpinphysio/AlpinPhysioAdminView.vue'), name: 'AlpinPhysioSiteAdmin', props: { section: 'site' }, meta: { requiresAuth: true, need: ['super.all', 'admin', 'alpinphysio.site.manage'] } },
   { path: '/admin/alpinphysio/equipe', component: () => import('@/views/admin/alpinphysio/AlpinPhysioAdminView.vue'), name: 'AlpinPhysioTeamAdmin', props: { section: 'team' }, meta: { requiresAuth: true, need: ['super.all', 'admin', 'alpinphysio.events.manage'] } },
 
+  // Jobmatching : validation des offres déposées par les institutions
+  { path: '/admin/jobmatching', component: () => import('@/views/admin/jobmatching/JobmatchingAdminView.vue'), name: 'JobmatchingAdmin', meta: { requiresAuth: true, need: ['super.all', 'admin', 'AdminPhysio'] } },
+
   // Admin Lists
   { path: '/admin/programs', component: () => import('@/views/admin/lists/ProgramListView.vue'), name: 'ProgramList', meta: { requiresAuth: true, need: 'admin' } },
   { path: '/admin/modules', component: () => import('@/views/admin/lists/ModuleListView.vue'), name: 'ModuleList', meta: { requiresAuth: true, need: SI_RESOURCE_ACCESS } },

@@ -1,5 +1,21 @@
 <template>
   <BottomSheet title="Filtres" tall @close="emit('close')">
+    <section v-if="externalInstitutions.length" class="m-filters__group" role="group" aria-labelledby="m-filters-status">
+      <h3 id="m-filters-status" class="m-filters__title">Statut</h3>
+      <div class="m-filters__options">
+        <button
+          v-for="option in INSTITUTION_STATUS_OPTIONS"
+          :key="option.value || 'all'"
+          type="button"
+          class="m-filters__option"
+          :aria-pressed="state.status === option.value ? 'true' : 'false'"
+          @click="state.status = option.value"
+        >
+          <MIcon v-if="state.status === option.value" name="check" />
+          <span>{{ option.label }}</span>
+        </button>
+      </div>
+    </section>
     <section v-for="group in groups" :key="group.key" class="m-filters__group" role="group" :aria-labelledby="`m-filters-${group.key}`">
       <h3 :id="`m-filters-${group.key}`" class="m-filters__title">{{ group.label }}</h3>
       <div class="m-filters__options">
@@ -20,7 +36,7 @@
 
     <template #footer>
       <div class="m-filters__footer">
-        <button type="button" class="m-ghost-button" :disabled="!count" @click="state.clearFilters()">Effacer</button>
+        <button type="button" class="m-ghost-button" :disabled="!count && !state.status" @click="state.clearFilters()">Effacer</button>
         <button type="button" class="m-cta" @click="emit('close')">{{ resultLabel }}</button>
       </div>
     </template>
@@ -36,6 +52,8 @@ import { usePlacesStore } from '@/stores/placesStore'
 import { filterInstitutions, getAvailableCantons } from '@/service/institutionFiltersService'
 import { useMobileInstitutionsStore } from '@/mobile/institutions/mobileInstitutionsStore'
 import { buildFilterGroups, countActiveFilters } from '@/mobile/institutions/institutionHelpers'
+import { INSTITUTION_STATUS_OPTIONS, withExternalInstitutions } from '@/service/externalInstitutions'
+import { useExternalInstitutions } from '@/composables/useExternalInstitutions'
 
 const emit = defineEmits(['close'])
 
@@ -43,7 +61,8 @@ const state = useMobileInstitutionsStore()
 const institutionsStore = useInstitutionsStore()
 const placesStore = usePlacesStore()
 
-const groups = computed(() => buildFilterGroups(getAvailableCantons(institutionsStore.institutions || []))
+const { externalInstitutions } = useExternalInstitutions()
+const groups = computed(() => buildFilterGroups(getAvailableCantons(withExternalInstitutions(institutionsStore.institutions || [], externalInstitutions.value)))
   .filter((group) => group.options.length))
 const count = computed(() => countActiveFilters(state.filters))
 const isSelected = (group, value) => (state.filters[group] || []).includes(value)
@@ -51,7 +70,7 @@ const isSelected = (group, value) => (state.filters[group] || []).includes(value
 // Le bouton annonce le résultat avant même de fermer le panneau.
 const resultLabel = computed(() => {
   const total = filterInstitutions({
-    institutions: institutionsStore.institutions || [],
+    institutions: withExternalInstitutions(institutionsStore.institutions || [], externalInstitutions.value, state.status),
     places: placesStore.places || [],
     filters: state.filters,
     searchTerm: state.searchTerm,

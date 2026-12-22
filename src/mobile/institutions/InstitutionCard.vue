@@ -10,6 +10,10 @@
         <MIcon name="pin" />
         <span>{{ placeLine }}</span>
       </span>
+      <span v-if="institution.external" class="m-inst-card__tags">
+        <span class="m-inst-card__tag m-inst-card__tag--external">Non partenaire</span>
+        <span class="m-inst-card__tag">Offres d’emploi</span>
+      </span>
       <span v-if="tags.length" class="m-inst-card__tags">
         <span v-for="tag in tags" :key="tag" class="m-inst-card__tag">{{ tag }}</span>
         <span v-if="moreTags" class="m-inst-card__tag m-inst-card__tag--more">+{{ moreTags }}</span>
@@ -123,6 +127,10 @@ const moreTags = computed(() => Math.max(0, allTags.value.length - MAX_TAGS))
   font-size: 0.6875rem;
   font-weight: 500;
   letter-spacing: 0.02em;
+}
+.m-inst-card__tag--external {
+  color: var(--m-fg);
+  font-weight: 600;
 }
 .m-inst-card__tag--more {
   color: var(--m-fg);

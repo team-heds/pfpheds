@@ -1,0 +1,115 @@
+/*
+ * Thème partagé des pages jobmatching (homepage, formulaire des institutions) : couleurs claires
+ * et sombres, en-tête, boutons. Tout est rattaché à la classe .jm pour ne rien changer au reste
+ * de la plateforme.
+ */
+.jm {
+  --jm-yellow: #f3c300;
+  --jm-ink: #26231c;
+  --jm-muted: #57544b;
+  --jm-soft: #6a675e;
+  --jm-line: #ebeae5;
+  --jm-panel: #f4f3ef;
+  --jm-bg: #f7f7f5;
+  --jm-surface: #fff;
+  --jm-surface-2: #efeee9;
+  --jm-line-strong: #d3d1c9;
+  --jm-placeholder: #8a867c;
+  --jm-yellow-hover: #e2b500;
+  --jm-on-yellow: #26231c;
+  --jm-shadow: 30, 28, 20;
+  --jm-glow: 0.22;
+  color-scheme: light;
+  --jm-display: 'Bw Quinta Pro', 'Poppins', system-ui, sans-serif;
+  --jm-text: 'Corporative Sans', 'Poppins', system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--jm-bg);
+  color: var(--jm-ink);
+  font-family: var(--jm-text);
+}
+
+.jm a { color: var(--jm-ink); }
+.jm :is(a, button, input):focus-visible { outline: 3px solid var(--jm-yellow); outline-offset: 3px; }
+.jm h1, .jm h2, .jm h3, .jm p { margin: 0; color: inherit; }
+
+.jm-wrap { max-width: 1240px; margin: 0 auto; padding-inline: 24px; box-sizing: border-box; }
+
+/* En-tête */
+.jm-header { padding-top: 20px; }
+.jm-nav {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 10px 10px 22px; background: var(--jm-surface); border: 1px solid var(--jm-line); border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(var(--jm-shadow), 0.05);
+}
+.jm-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.jm-brand__mark { width: 30px; height: 30px; border-radius: 9px; background: var(--jm-yellow); display: grid; place-items: center; }
+.jm-brand__name { font-family: var(--jm-display); font-weight: 900; font-size: 21px; }
+.jm-brand__sub { font-size: 13px; color: var(--jm-soft); }
+.jm-nav__links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.jm-nav__links > a:not(.jm-btn) { padding: 10px 14px; text-decoration: none; font-weight: 500; border-radius: 999px; }
+.jm-nav__links > a.router-link-exact-active:not(.jm-btn) { background: var(--jm-panel); font-weight: 700; }
+.jm-nav__links > .jm-btn { margin-left: 6px; }
+
+/* Boutons */
+.jm-btn {
+  display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
+  min-height: 48px; padding: 0 26px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 17px; box-sizing: border-box;
+}
+.jm-btn--sm { min-height: 42px; padding: 0 20px; font-size: 15px; }
+.jm-btn--yellow { background: var(--jm-yellow); }
+.jm-btn--yellow:hover { background: var(--jm-yellow-hover); }
+.jm-btn--outline { border: 1px solid var(--jm-ink); }
+.jm-btn--outline:hover { background: var(--jm-panel); }
+
+/* Mode sombre : mêmes rôles, valeurs chaudes et sombres. Le texte posé sur le
+   jaune reste foncé (--jm-on-yellow) pour garder le contraste. */
+.jm.jm--dark {
+  --jm-ink: #f2f0e8;
+  --jm-muted: #c9c5b8;
+  --jm-soft: #a9a598;
+  --jm-line: #34322b;
+  --jm-line-strong: #4a473e;
+  --jm-panel: #25241f;
+  --jm-bg: #121110;
+  --jm-surface: #1c1b18;
+  --jm-surface-2: #2c2b25;
+  --jm-placeholder: #878377;
+  --jm-yellow-hover: #ffd21f;
+  --jm-shadow: 0, 0, 0;
+  --jm-glow: 0.12;
+  color-scheme: dark;
+}
+.jm :is(.jm-btn--yellow, .jm-highlight, .jm-search__submit, .jm-brand__mark, .jm-float__check, .jm-date--soon,
+  .jm-save.is-saved, .jm-tag--partner, .jm-round--yellow, .jm-step, .jm-domain.is-active .jm-domain__icon) { color: var(--jm-on-yellow); }
+.jm { transition: background-color 0.25s ease, color 0.25s ease; }
+
+/* Bouton clair / sombre */
+.jm-theme {
+  width: 42px; height: 42px; margin-left: 6px; border: 1px solid var(--jm-line); border-radius: 999px;
+  background: var(--jm-surface); color: var(--jm-ink); display: grid; place-items: center; cursor: pointer;
+}
+.jm-theme:hover { border-color: var(--jm-yellow); }
+
+/* Éléments communs : halo du haut, étiquettes, pied de page */
+.jm-top { background: radial-gradient(900px 420px at 50% -120px, rgba(243, 195, 0, var(--jm-glow)) 0%, rgba(243, 195, 0, 0) 70%); }
+.jm-footer { border-top: 1px solid var(--jm-line); }
+.jm-footer__inner { padding-top: 36px; padding-bottom: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.jm-signature { font-family: var(--jm-display); font-size: 30px; }
+.jm-signature__light { font-weight: 300; }
+.jm-signature__bold { font-weight: 900; }
+.jm-signature__dot { font-weight: 900; color: var(--jm-yellow); }
+.jm-small { font-size: 14px; color: var(--jm-soft); }
+.jm-tag { padding: 5px 11px; border: 1px solid var(--jm-line-strong); border-radius: 999px; font-size: 13px; font-weight: 500; }
+.jm-tag--partner { background: var(--jm-yellow); border-color: var(--jm-yellow); font-weight: 700; }
+.jm-tag--other { background: var(--jm-surface); }
+
+@media (max-width: 640px) {
+  .jm-nav { border-radius: 24px; padding: 12px 14px; }
+  .jm-nav__links > a[href*="#"]:not(.jm-btn) { display: none; }
+  .jm-nav__links > a:not(.jm-btn) { padding: 10px 10px; min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jm { transition: none; }
+}

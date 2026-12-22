@@ -154,3 +154,6 @@ src/components.d.ts
 artifacts/
 outputs/
 tmp/
+
+# Polices HES-SO sous licence : ne pas publier (dépôt public)
+/public/fonts/hes-so/
