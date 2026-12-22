@@ -2,10 +2,81 @@ import { supabase } from '@/supabase'
 
 const TABLE = 'jobmatching_offers'
 
-/** Offres publiées et non échues (visiteur sans compte ou étudiant). */
+// Fonction absente tant que la migration 20261222110000 n'est pas appliquée.
+const isMissingFunction = (error) => ['PGRST202', '42883'].includes(error?.code) || error?.status === 404
+
+/** Offres publiées et non échues (visiteur sans compte ou étudiant), avec leur fiche non partenaire. */
 export async function fetchPublicOffers() {
-  const { data, error } = await supabase.rpc('jobmatching_public_offers')
+  const { data, error } = await supabase.rpc('jobmatching_open_offers')
+  if (!error) return data || []
+  if (!isMissingFunction(error)) throw error
+  const fallback = await supabase.rpc('jobmatching_public_offers')
+  if (fallback.error) throw fallback.error
+  return fallback.data || []
+}
+
+/**
+ * Institutions proposées dans le formulaire : partenaires HEdS et fiches non partenaires déjà
+ * validées (nom, lieu et statut seulement).
+ */
+export async function fetchInstitutionChoices() {
+  const { data, error } = await supabase.rpc('jobmatching_institution_choices')
+  if (!error) return data || []
+  if (!isMissingFunction(error)) throw error
+  return (await fetchPartnerInstitutions()).map((row) => ({ ...row, is_partner: true }))
+}
+
+// Fiches non partenaires --------------------------------------------------------------------
+
+const EXTERNAL_TABLE = 'jobmatching_institutions'
+const EXTERNAL_COLUMNS = 'id, name, locality, canton, website, created_at'
+
+/** Fiches non partenaires (comptes connectés) ; liste vide si la table n'existe pas encore. */
+export async function fetchExternalInstitutions() {
+  const { data, error } = await supabase.from(EXTERNAL_TABLE).select(EXTERNAL_COLUMNS).order('name')
+  if (error) {
+    if (['42P01', 'PGRST205'].includes(error.code) || error.status === 404) return []
+    throw error
+  }
+  return data || []
+}
+
+export async function fetchExternalInstitution(id) {
+  const { data, error } = await supabase.from(EXTERNAL_TABLE).select(EXTERNAL_COLUMNS).eq('id', id).maybeSingle()
   if (error) throw error
+  return data
+}
+
+/** Correction d'une fiche (administration). */
+export async function updateExternalInstitution(id, { name, locality, canton, website }) {
+  const { data, error } = await supabase
+    .from(EXTERNAL_TABLE)
+    .update({
+      name: name?.trim(),
+      locality: locality?.trim() || null,
+      canton: canton?.trim().toUpperCase() || null,
+      website: website?.trim() || null,
+    })
+    .eq('id', id)
+    .select(EXTERNAL_COLUMNS)
+    .single()
+  if (error) throw error
+  return data
+}
+
+/** Suppression d'une fiche (administration) ; ses offres perdent seulement le lien. */
+export async function deleteExternalInstitution(id) {
+  const { error } = await supabase.from(EXTERNAL_TABLE).delete().eq('id', id)
+  if (error) throw error
+}
+
+/** Institutions au nom proche (partenaires et fiches), pour éviter les doublons. */
+export async function findSimilarInstitutions(name) {
+  const { data, error } = await supabase.rpc('jobmatching_similar_institutions', { p_name: name })
+  if (error) {
+    if (isMissingFunction(error)) return []
+    throw error
+  }
   return data || []
 }
 
@@ -121,7 +192,7 @@ export async function saveMyPreferences({ cantons, languages, domains, offerType
 export async function listOffersForReview() {
   const { data, error } = await supabase
     .from(TABLE)
-    .select('*, applications:jobmatching_applications(count)')
+    .select('*, applications:jobmatching_applications(count), external:jobmatching_institutions(id, name)')
     .order('created_at', { ascending: false })
     .limit(500)
   if (error) throw error
@@ -133,7 +204,7 @@ export async function reviewOffer(id, { status, reviewNote, deadline }, userId) 
   if (status !== undefined) payload.status = status
   if (reviewNote !== undefined) payload.review_note = reviewNote?.trim() || null
   if (deadline !== undefined) payload.deadline = deadline
-  const { data, error } = await supabase.from(TABLE).update(payload).eq('id', id).select('*').single()
+  const { data, error } = await supabase.from(TABLE).update(payload).eq('id', id).select('*, external:jobmatching_institutions(id, name)').single()
   if (error) throw error
   return data
 }
@@ -150,12 +221,24 @@ export async function setApplicationStatus(applicationId, status) {
   if (error) throw error
 }
 
-/** Rattache une offre saisie à la main à une fiche institution existante (elle devient partenaire). */
+/** Rattache une offre saisie à la main à une institution partenaire existante. */
 export async function linkOfferInstitution(offerId, institution) {
   const payload = institution
-    ? { institution_id: institution.id, institution_name: institution.name }
+    ? { institution_id: institution.id, institution_name: institution.name, external_institution_id: null }
     : { institution_id: null }
   const { data, error } = await supabase.from(TABLE).update(payload).eq('id', offerId).select('*').single()
+  if (error) throw error
+  return data
+}
+
+/** Rattache une offre hors liste à une fiche non partenaire existante. */
+export async function linkOfferExternal(offerId, external) {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .update({ external_institution_id: external.id, institution_name: external.name, institution_id: null })
+    .eq('id', offerId)
+    .select('*, external:jobmatching_institutions(id, name)')
+    .single()
   if (error) throw error
   return data
 }

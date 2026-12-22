@@ -20,6 +20,16 @@
               <p class="subtitle">
                 Découvrez les institutions partenaires de notre réseau
               </p>
+              <div v-if="externalInstitutions.length" class="status-switch" role="group" aria-label="Statut des institutions">
+                <button
+                  v-for="option in statusOptions"
+                  :key="option.value || 'all'"
+                  type="button"
+                  class="status-switch__btn"
+                  :aria-pressed="statusFilter === option.value ? 'true' : 'false'"
+                  @click="statusFilter = option.value"
+                >{{ option.label }}</button>
+              </div>
             </header>
 
             <div class="mobile-filters">
@@ -49,7 +59,8 @@
                     <template #header>
                       <div class="card-header">
                         <img :src="getInstitutionImage(institution)" :alt="`Illustration de ${institution.Name}`" class="card-image" @error="showInstitutionPlaceholder" />
-                        <Tag class="card-tag">{{ institution.Canton }}</Tag>
+                        <Tag v-if="institution.Canton" class="card-tag">{{ institution.Canton }}</Tag>
+                        <Tag v-if="institution.external" class="card-tag card-tag--external" severity="secondary">Non partenaire</Tag>
                       </div>
                       <p ref="institutionName" class="card-title">{{ institution.Name }}</p>
                     </template>
@@ -57,10 +68,12 @@
                       <div class="card-subtitle">
                         <p>
                           {{ institution.Locality }}
-                          <Tag severity="primary">{{ institution.Language }}</Tag>
+                          <Tag v-if="institution.Language" severity="primary">{{ institution.Language }}</Tag>
                         </p>
                         <p :class="descriptionClass" class="card-description">
-                          {{ truncateText(institution.Description || 'Pas de description disponible', 100) }}
+                          {{ institution.external
+                            ? 'Institution non partenaire de la HEdS, connue par ses offres d’emploi.'
+                            : truncateText(institution.Description || 'Pas de description disponible', 100) }}
                         </p>
                       </div>
                     </template>
@@ -68,7 +81,7 @@
                       <div class="button-container">
                         <PrimeButton
                           class="action-button"
-                          @click="goToDetails(institution.InstitutionId)"
+                          @click="goToDetails(institution)"
                           label="Détails"
                           icon="pi pi-info-circle"
                           outlined
@@ -124,6 +137,8 @@ import HeaderIcons from '@/components/common/utils/HeaderIcons.vue'
 import EmptyState from '@/components/common/states/EmptyState.vue'
 import SocialThreeColumnLayout from '@/components/common/layouts/SocialThreeColumnLayout.vue'
 import { filterInstitutions, getAvailableCantons } from '@/service/institutionFiltersService'
+import { INSTITUTION_STATUS_OPTIONS, institutionRoute, withExternalInstitutions } from '@/service/externalInstitutions'
+import { useExternalInstitutions } from '@/composables/useExternalInstitutions'
 import { institutionImageOf, showInstitutionPlaceholder } from '@/utils/institutionImage'
 
 export default {
@@ -151,8 +166,14 @@ export default {
     const placesStore = usePlacesStore();
     const searchTerm = ref('');
     const activeFilters = ref({ cantons: [], criter: [], pfp: [], languages: [] });
+    // Statut : '' (toutes), 'partenaire' ou 'non-partenaire' (fiches créées par le jobmatching).
+    const statusFilter = ref('');
     usePageListContext('institutions', { searchTerm, activeFilters });
-    return { institutionsStore, placesStore, searchTerm, activeFilters };
+    const { externalInstitutions, loadExternalInstitutions } = useExternalInstitutions();
+    return {
+      institutionsStore, placesStore, searchTerm, activeFilters, statusFilter,
+      externalInstitutions, loadExternalInstitutions, statusOptions: INSTITUTION_STATUS_OPTIONS,
+    };
   },
   computed: {
     allInstitutions() {
@@ -160,7 +181,7 @@ export default {
     },
     filteredInstitutions() {
       return filterInstitutions({
-        institutions: this.allInstitutions,
+        institutions: withExternalInstitutions(this.allInstitutions, this.externalInstitutions, this.statusFilter),
         places: this.placesStore?.places || [],
         filters: this.activeFilters,
         searchTerm: this.searchTerm,
@@ -186,6 +207,9 @@ export default {
         
         // Génère la liste unique des cantons présents
         this.cantonsList = getAvailableCantons(this.allInstitutions);
+        this.loadExternalInstitutions().then(() => {
+          this.cantonsList = getAvailableCantons(withExternalInstitutions(this.allInstitutions, this.externalInstitutions));
+        });
         console.log('📍 Available cantons:', this.cantonsList);
         
         this.$nextTick(() => {
@@ -214,13 +238,13 @@ export default {
       if (url.startsWith('http://') || url.startsWith('https://')) return url
       return 'https://' + url
     },
-    goToDetails(id) {
-      if (id) {
-        this.$router.push({ name: 'InstitutionView', params: { id: id } });
-      }
+    goToDetails(institution) {
+      const target = institutionRoute(institution);
+      if (target) this.$router.push(target);
     },
     clearFilters() {
       this.searchTerm = '';
+      this.statusFilter = '';
       this.activeFilters = { cantons: [], criter: [], pfp: [], languages: [] };
     },
     updateIsMobile() {
@@ -267,6 +291,37 @@ export default {
   color: var(--text-color-secondary);
   font-size: 1.25rem;
 }
+
+/* Choix du statut : partenaires HEdS ou fiches non partenaires du jobmatching */
+.status-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .25rem;
+  margin-top: 1rem;
+  padding: .25rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: var(--surface-card);
+}
+.status-switch__btn {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-color-secondary);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.status-switch__btn[aria-pressed='true'] { background: #f3c300; color: #26231c; }
+.status-switch__btn:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+@media (hover: hover) {
+  .status-switch__btn[aria-pressed='false']:hover { color: var(--text-color); }
+}
+.card-tag--external { left: auto; right: 20px; }
 
 /* Zone scrollable pour la grille (scrollbar masquée) */
 .grid-scrollable-wrapper {

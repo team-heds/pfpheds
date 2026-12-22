@@ -41,7 +41,7 @@
               <p class="jma-card__inst">
                 {{ offer.institution_name }}
                 <span class="jma-badge" :class="offer.is_partner ? 'jma-badge--partner' : 'jma-badge--other'">
-                  {{ offer.is_partner ? 'Partenaire HEdS' : 'Hors liste' }}
+                  {{ offer.is_partner ? 'Partenaire HEdS' : offer.external ? 'Non partenaire' : 'Hors liste' }}
                 </span>
               </p>
               <h2>{{ offer.title }}</h2>
@@ -98,7 +98,38 @@
           </details>
 
           <div v-if="!offer.is_partner" class="jma-link">
-            <label :for="`jma-link-${offer.id}`">Rattacher à une fiche institution de hedsvs (elle devient « Partenaire HEdS »)</label>
+            <p v-if="offer.external" class="jma-link__state">
+              Fiche non partenaire :
+              <RouterLink :to="`/institution/externe/${offer.external.id}`" target="_blank">{{ offer.external.name }}</RouterLink>
+            </p>
+            <p v-else class="jma-link__state">
+              À la publication, une fiche « non partenaire » est créée pour {{ offer.institution_name }}
+              (sans stage ni place sur la carte), sauf si vous rattachez l’offre à une institution existante.
+            </p>
+
+            <div v-if="similar[offer.id]?.length" class="jma-similar">
+              <p>Noms proches déjà connus :</p>
+              <ul>
+                <li v-for="item in similar[offer.id]" :key="`${item.kind}:${item.id}`">
+                  <span>
+                    <strong>{{ item.name }}</strong>
+                    <template v-if="item.locality"> · {{ item.locality }}<template v-if="item.canton"> ({{ item.canton }})</template></template>
+                    · {{ item.kind === 'partner' ? 'Partenaire HEdS' : 'Non partenaire' }}
+                  </span>
+                  <button
+                    v-if="!(item.kind === 'external' && offer.external?.id === item.id)"
+                    type="button"
+                    class="jma-button"
+                    :disabled="savingId === offer.id"
+                    @click="linkTo(offer, { id: item.id, name: item.name, is_partner: item.kind === 'partner' })"
+                  >
+                    <i class="pi pi-link" aria-hidden="true" />Rattacher
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <label :for="`jma-link-${offer.id}`">Rattacher à une autre institution connue (partenaire ou fiche non partenaire)</label>
             <div class="jma-link__row">
               <input
                 :id="`jma-link-${offer.id}`"
@@ -173,8 +204,62 @@
         <p>Les offres envoyées depuis le formulaire des institutions apparaîtront ici.</p>
       </div>
 
+      <details class="jma-externals" @toggle="(event) => event.target.open && loadExternals()">
+        <summary>Fiches non partenaires<template v-if="externals.length"> ({{ externals.length }})</template></summary>
+        <p class="jma-externals__hint">
+          Créées à la publication d’une offre hors liste. Elles apparaissent dans la liste des institutions de hedsvs,
+          avec leurs offres, mais jamais dans les stages ni sur la carte.
+        </p>
+        <p v-if="externalsLoading" class="jma-externals__hint" role="status">Chargement…</p>
+        <p v-else-if="!externals.length" class="jma-externals__hint">Aucune fiche pour le moment.</p>
+        <ul v-else class="jma-externals__list">
+          <li v-for="item in externals" :key="item.id" class="jma-externals__item">
+            <div class="jma-externals__fields">
+              <label>
+                <span>Nom</span>
+                <input v-model="externalDrafts[item.id].name" type="text" maxlength="160" />
+              </label>
+              <label>
+                <span>Lieu</span>
+                <input v-model="externalDrafts[item.id].locality" type="text" maxlength="120" />
+              </label>
+              <label class="jma-externals__canton">
+                <span>Canton</span>
+                <input v-model="externalDrafts[item.id].canton" type="text" maxlength="2" autocapitalize="characters" />
+              </label>
+              <label>
+                <span>Site web</span>
+                <input v-model="externalDrafts[item.id].website" type="url" maxlength="300" placeholder="https://" />
+              </label>
+            </div>
+            <div class="jma-externals__actions">
+              <RouterLink class="jma-button jma-button--ghost" :to="`/institution/externe/${item.id}`" target="_blank">Voir la fiche</RouterLink>
+              <button
+                type="button"
+                class="jma-button"
+                :disabled="savingExternal === item.id || !externalChanged(item)"
+                @click="saveExternal(item)"
+              >
+                <i class="pi pi-save" aria-hidden="true" />Enregistrer
+              </button>
+              <button
+                type="button"
+                class="jma-button"
+                :class="{ 'jma-button--danger': confirmDelete === item.id }"
+                :disabled="savingExternal === item.id"
+                @click="removeExternal(item)"
+              >
+                <i class="pi pi-trash" aria-hidden="true" />{{ confirmDelete === item.id ? 'Confirmer la suppression' : 'Supprimer' }}
+              </button>
+            </div>
+          </li>
+        </ul>
+      </details>
+
       <datalist id="jma-partners">
-        <option v-for="partner in partners" :key="partner.id" :value="partner.name">{{ partner.locality }}</option>
+        <option v-for="partner in partners" :key="partner.id" :value="partner.name">
+          {{ [partner.locality, partner.is_partner === false ? 'non partenaire' : 'partenaire HEdS'].filter(Boolean).join(' · ') }}
+        </option>
       </datalist>
     </div>
   </AdminLayout>
@@ -185,8 +270,13 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import { useAuthStore } from '@/stores/authStore'
 import {
-  fetchPartnerInstitutions,
+  deleteExternalInstitution,
+  fetchExternalInstitutions,
+  fetchInstitutionChoices,
+  findSimilarInstitutions,
+  linkOfferExternal,
   linkOfferInstitution,
+  updateExternalInstitution,
   listOfferApplications,
   listOffersForReview,
   reviewOffer,
@@ -215,6 +305,12 @@ const savingApplication = ref(null)
 const partners = ref([])
 const linkDrafts = reactive({})
 let partnersLoading = null
+const similar = reactive({})
+const externals = ref([])
+const externalDrafts = reactive({})
+const externalsLoading = ref(false)
+const savingExternal = ref(null)
+const confirmDelete = ref(null)
 
 // Une offre publiée dont la date limite est passée n'est plus visible : on l'affiche « échue ».
 const isExpired = (offer) => offer.deadline < today
@@ -258,6 +354,7 @@ async function load() {
       drafts[offer.id] = offer.review_note || ''
     })
     if (!offers.value.some(TABS[0].match) && offers.value.length) filter.value = 'published'
+    loadSimilar()
   } catch (error) {
     notify(`Impossible de charger les offres : ${error.message}`, true)
   } finally {
@@ -310,9 +407,21 @@ async function updateApplication(item, status) {
   }
 }
 
+// Noms proches pour les offres hors liste en attente : évite de créer un doublon à la publication.
+async function loadSimilar() {
+  const waiting = offers.value.filter((offer) => offer.status === 'pending' && !offer.is_partner)
+  await Promise.all(waiting.map(async (offer) => {
+    try {
+      similar[offer.id] = await findSimilarInstitutions(offer.institution_name)
+    } catch (error) {
+      console.warn('[Jobmatching] Noms proches indisponibles.', error)
+    }
+  }))
+}
+
 function loadPartners() {
   if (partners.value.length || partnersLoading) return partnersLoading
-  partnersLoading = fetchPartnerInstitutions()
+  partnersLoading = fetchInstitutionChoices()
     .then((rows) => { partners.value = rows })
     .catch((error) => notify(`Liste des institutions indisponible : ${error.message}`, true))
     .finally(() => { partnersLoading = null })
@@ -324,18 +433,82 @@ const partnerByName = (name) => {
   return wanted ? partners.value.find((partner) => partner.name.toLowerCase() === wanted) : null
 }
 
-async function linkInstitution(offer) {
-  const partner = partnerByName(linkDrafts[offer.id])
-  if (!partner) return
+async function linkTo(offer, target) {
   savingId.value = offer.id
   try {
-    Object.assign(offer, await linkOfferInstitution(offer.id, partner))
+    const saved = target.is_partner === false
+      ? await linkOfferExternal(offer.id, target)
+      : await linkOfferInstitution(offer.id, target)
+    Object.assign(offer, { external: null }, saved)
     linkDrafts[offer.id] = ''
-    notify(`« ${offer.title} » est rattachée à ${partner.name}.`)
+    notify(`« ${offer.title} » est rattachée à ${target.name}.`)
   } catch (error) {
     notify(`Rattachement impossible : ${error.message}`, true)
   } finally {
     savingId.value = null
+  }
+}
+
+async function linkInstitution(offer) {
+  const target = partnerByName(linkDrafts[offer.id])
+  if (target) await linkTo(offer, target)
+}
+
+// Fiches non partenaires ----------------------------------------------------------------------
+
+const draftOf = (item) => ({ name: item.name || '', locality: item.locality || '', canton: item.canton || '', website: item.website || '' })
+
+async function loadExternals() {
+  externalsLoading.value = true
+  try {
+    externals.value = await fetchExternalInstitutions()
+    externals.value.forEach((item) => { externalDrafts[item.id] = draftOf(item) })
+  } catch (error) {
+    notify(`Fiches indisponibles : ${error.message}`, true)
+  } finally {
+    externalsLoading.value = false
+  }
+}
+
+const externalChanged = (item) => {
+  const draft = externalDrafts[item.id]
+  const current = draftOf(item)
+  return Boolean(draft) && Object.keys(current).some((key) => (draft[key] || '').trim() !== current[key])
+}
+
+async function saveExternal(item) {
+  savingExternal.value = item.id
+  try {
+    const saved = await updateExternalInstitution(item.id, externalDrafts[item.id])
+    Object.assign(item, saved)
+    externalDrafts[item.id] = draftOf(saved)
+    notify(`Fiche « ${saved.name} » enregistrée.`)
+  } catch (error) {
+    notify(`Enregistrement impossible : ${error.message}`, true)
+  } finally {
+    savingExternal.value = null
+  }
+}
+
+// Premier clic : demande confirmation ; second clic : suppression (les offres perdent seulement le lien).
+async function removeExternal(item) {
+  if (confirmDelete.value !== item.id) {
+    confirmDelete.value = item.id
+    return
+  }
+  savingExternal.value = item.id
+  try {
+    await deleteExternalInstitution(item.id)
+    externals.value = externals.value.filter((entry) => entry.id !== item.id)
+    offers.value.forEach((offer) => {
+      if (offer.external?.id === item.id) Object.assign(offer, { external: null, external_institution_id: null })
+    })
+    notify(`Fiche « ${item.name} » supprimée.`)
+  } catch (error) {
+    notify(`Suppression impossible : ${error.message}`, true)
+  } finally {
+    savingExternal.value = null
+    confirmDelete.value = null
   }
 }
 
@@ -402,6 +575,27 @@ onMounted(load)
   font: inherit; font-size: 16px; color-scheme: dark; box-sizing: border-box;
 }
 .jma-link { display: flex; flex-direction: column; gap: .4rem; font-size: .72rem; font-weight: 700; }
+.jma-link__state { margin: 0; font-size: .82rem; font-weight: 500; line-height: 1.45; }
+.jma-similar { padding: .7rem .8rem; border: 1px solid var(--surface-border); border-radius: .8rem; font-size: .8rem; font-weight: 500; }
+.jma-similar p { margin: 0 0 .4rem; font-weight: 700; }
+.jma-similar ul { display: flex; flex-direction: column; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.jma-similar li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.jma-externals { margin-top: 1.5rem; padding: 1rem 1.2rem; border: 1px solid var(--surface-border); border-radius: 1rem; background: var(--surface-card); }
+.jma-externals summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.jma-externals__hint { margin: .3rem 0 .8rem; color: var(--text-color-secondary); font-size: .85rem; }
+.jma-externals__list { display: flex; flex-direction: column; gap: .8rem; margin: 0; padding: 0; list-style: none; }
+.jma-externals__item { display: flex; flex-direction: column; gap: .6rem; padding: .8rem; border: 1px solid var(--surface-border); border-radius: .8rem; }
+.jma-externals__fields { display: grid; grid-template-columns: 2fr 1.4fr .6fr 2fr; gap: .6rem; }
+.jma-externals__fields label { display: flex; flex-direction: column; gap: .25rem; min-width: 0; font-size: .72rem; font-weight: 700; }
+.jma-externals__fields input {
+  min-height: 2.5rem; padding: 0 .6rem; border: 1px solid var(--surface-border); border-radius: .6rem;
+  background: var(--surface-ground); color: var(--text-color); font: inherit; font-size: .9rem; font-weight: 400;
+}
+.jma-externals__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.jma-button--danger { border-color: #b42318; color: #b42318; }
+@media (max-width: 760px) {
+  .jma-externals__fields { grid-template-columns: 1fr 1fr; }
+}
 .jma-link__row { display: flex; flex-wrap: wrap; gap: .6rem; }
 .jma-link input { flex: 1 1 220px; min-width: 0; }
 .jma :is(button, a, textarea, select, input, summary):focus-visible { outline: 3px solid #f3c300; outline-offset: 2px; }

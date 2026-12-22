@@ -33,13 +33,14 @@
 
           <template v-if="!otherInstitution">
             <div v-if="chosen" class="jm-chosen">
-              <span class="jm-tag jm-tag--partner">Partenaire HEdS</span>
+              <span v-if="chosen.is_partner !== false" class="jm-tag jm-tag--partner">Partenaire HEdS</span>
+              <span v-else class="jm-tag">Non partenaire</span>
               <strong>{{ chosen.name }}</strong>
               <span v-if="chosen.locality" class="jm-pub-muted">{{ chosen.locality }}<template v-if="chosen.canton"> ({{ chosen.canton }})</template></span>
               <button type="button" class="jm-link" @click="clearInstitution">Changer</button>
             </div>
             <div v-else class="jm-field">
-              <label for="jm-inst-search">Cherchez votre nom dans la liste des partenaires</label>
+              <label for="jm-inst-search">Cherchez votre institution dans la liste</label>
               <input
                 id="jm-inst-search"
                 v-model="institutionSearch"
@@ -50,14 +51,17 @@
               />
               <p v-if="partnersLoading" class="jm-pub-muted" role="status">Chargement de la liste…</p>
               <p v-else-if="partnersError" id="jm-inst-error" class="jm-pub-error">{{ partnersError }}</p>
-              <ul v-else-if="institutionSearch.trim().length >= 2" class="jm-results" aria-label="Institutions partenaires">
+              <ul v-else-if="institutionSearch.trim().length >= 2" class="jm-results" aria-label="Institutions connues de la HEdS">
                 <li v-for="institution in matches" :key="institution.id">
                   <button type="button" class="jm-result" @click="chooseInstitution(institution)">
                     <strong>{{ institution.name }}</strong>
-                    <span v-if="institution.locality">{{ institution.locality }}<template v-if="institution.canton"> ({{ institution.canton }})</template></span>
+                    <span>
+                      <template v-if="institution.locality">{{ institution.locality }}<template v-if="institution.canton"> ({{ institution.canton }})</template></template>
+                      <template v-if="institution.is_partner === false"><template v-if="institution.locality"> · </template>Non partenaire</template>
+                    </span>
                   </button>
                 </li>
-                <li v-if="!matches.length" class="jm-pub-muted">Aucune institution partenaire à ce nom.</li>
+                <li v-if="!matches.length" class="jm-pub-muted">Aucune institution à ce nom dans la liste.</li>
               </ul>
             </div>
             <button type="button" class="jm-link" @click="otherInstitution = true">Mon institution n’est pas dans la liste</button>
@@ -70,7 +74,7 @@
               <p v-if="errors.institution_name" class="jm-pub-error">{{ errors.institution_name }}</p>
             </div>
             <p v-if="partnersError" class="jm-pub-muted">{{ partnersError }}</p>
-            <button v-else type="button" class="jm-link" @click="otherInstitution = false">Choisir dans la liste des partenaires HEdS</button>
+            <button v-else type="button" class="jm-link" @click="otherInstitution = false">Choisir dans la liste</button>
           </template>
 
           <div class="jm-row">
@@ -230,7 +234,7 @@ import {
   zurichToday,
 } from './jobmatchingCatalog'
 import { validateOfferForm } from './jobmatchingForm'
-import { fetchPartnerInstitutions, jobmatchingErrorMessage, submitOffer } from '@/service/jobmatchingService'
+import { fetchInstitutionChoices, jobmatchingErrorMessage, submitOffer } from '@/service/jobmatchingService'
 
 const route = useRoute()
 const { isDark } = useJobmatchingTheme()
@@ -312,10 +316,10 @@ function clearInstitution() {
 async function loadPartners() {
   partnersLoading.value = true
   try {
-    partners.value = await fetchPartnerInstitutions()
+    partners.value = await fetchInstitutionChoices()
   } catch (error) {
     console.warn('[Jobmatching] Liste des institutions indisponible.', error)
-    partnersError.value = 'La liste des partenaires n’a pas pu être chargée. Indiquez le nom de votre institution à la main.'
+    partnersError.value = 'La liste des institutions n’a pas pu être chargée. Indiquez le nom de votre institution à la main.'
     otherInstitution.value = true
   } finally {
     partnersLoading.value = false
@@ -327,7 +331,8 @@ async function submit() {
   Object.keys(errors).forEach((key) => delete errors[key])
   const payload = {
     ...form,
-    institution_id: otherInstitution.value ? null : chosen.value?.id || null,
+    institution_id: otherInstitution.value || chosen.value?.is_partner === false ? null : chosen.value?.id || null,
+    external_institution_id: !otherInstitution.value && chosen.value?.is_partner === false ? chosen.value.id : null,
     institution_name: otherInstitution.value ? form.institution_name : chosen.value?.name || '',
   }
   const found = validateOfferForm(payload, { today, lastDeadline, partner: !otherInstitution.value })

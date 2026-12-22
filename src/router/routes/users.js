@@ -25,6 +25,8 @@ export default [
   { path: '/affectation_stage_etudiant_ba24', component: () => import('@/components/admin/forms/AffectationStageEtudiantBA24.vue'), name: 'AffectationStageEtudiantBA24', meta: { requiresAuth: true, need: ['admin', 'editor'] } },
 
   // Institutions & détails
+  // Fiche « non partenaire » créée par le jobmatching (table jobmatching_institutions).
+  { path: '/institution/externe/:id', component: () => import('@/views/institutions/ExternalInstitutionView.vue'), name: 'ExternalInstitutionView', props: true, meta: { title: 'Institution', requiresAuth: true } },
   { path: '/institution/:id', component: loadWhenShown(() => import('@/views/institutions/InstitutionView.vue'), 'InstitutionView'), name: 'InstitutionView', props: true, meta: { requiresAuth: true } },
   { path: '/institution_details/:id', component: () => import('@/views/admin/institutions/InstitutionDetailsView.vue'), name: 'InstitutionDetails', props: true, meta: { requiresAuth: true } },
   { path: '/etudiant/:id/details', component: () => import('@/components/admin/details/EtudiantDetails.vue'), name: 'EtudiantDetails', props: true, meta: { title: 'Fiche étudiant', requiresAuth: true } },

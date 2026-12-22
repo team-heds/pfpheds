@@ -115,6 +115,7 @@ export function toOfferCard(row, today = zurichToday()) {
     contactEmail: row.contact_email || null,
     applyUrl: row.apply_url || null,
     institutionId: row.institution_id || null,
+    externalInstitutionId: row.external_institution_id || null,
     domainKey: row.domain,
     typeKey: row.offer_type,
     canton: row.canton,

@@ -38,7 +38,7 @@
         type="button"
         class="m-inst-chip"
         :aria-label="`Retirer le filtre ${chip.label}`"
-        @click="state.toggle(chip.group, chip.value)"
+        @click="chip.group === 'status' ? (state.status = '') : state.toggle(chip.group, chip.value)"
       >
         {{ chip.label }}
         <MIcon name="x" />
@@ -99,6 +99,8 @@ import { useKeptScroll } from '@/mobile/shell/useKeptScroll'
 import { useHideOnScroll } from '@/mobile/shell/useHideOnScroll'
 import { useMobileInstitutionsStore } from '@/mobile/institutions/mobileInstitutionsStore'
 import { activeFilterChips, countActiveFilters, indexOffers } from '@/mobile/institutions/institutionHelpers'
+import { institutionRoute, institutionStatusLabel, withExternalInstitutions } from '@/service/externalInstitutions'
+import { useExternalInstitutions } from '@/composables/useExternalInstitutions'
 
 const props = defineProps({ active: { type: Boolean, default: true } })
 
@@ -117,7 +119,10 @@ useHideOnScroll(scrollerRef, () => props.active)
 const loading = ref(false)
 const failed = ref(false)
 
-const institutions = computed(() => institutionsStore.institutions || [])
+const { externalInstitutions, loadExternalInstitutions } = useExternalInstitutions()
+const partnerInstitutions = computed(() => institutionsStore.institutions || [])
+// Partenaires et fiches non partenaires du jobmatching (ces dernières sans stages ni carte).
+const institutions = computed(() => withExternalInstitutions(partnerInstitutions.value, externalInstitutions.value, state.status))
 const places = computed(() => placesStore.places || [])
 const offers = computed(() => indexOffers(places.value))
 const results = computed(() => filterInstitutions({
@@ -126,8 +131,11 @@ const results = computed(() => filterInstitutions({
   filters: state.filters,
   searchTerm: state.searchTerm,
 }).slice().sort((a, b) => String(a.Name || '').localeCompare(String(b.Name || ''), 'fr-CH')))
-const filterCount = computed(() => countActiveFilters(state.filters))
-const chips = computed(() => activeFilterChips(state.filters))
+const filterCount = computed(() => countActiveFilters(state.filters) + (state.status ? 1 : 0))
+const chips = computed(() => [
+  ...(state.status ? [{ group: 'status', value: state.status, label: institutionStatusLabel(state.status) }] : []),
+  ...activeFilterChips(state.filters),
+])
 const countLabel = computed(() => {
   const count = results.value.length
   return `${count} institution${count > 1 ? 's' : ''}`
@@ -141,6 +149,7 @@ async function load(force = false) {
       institutionsStore.fetchInstitutions({ force }),
       // Les places servent aux filtres et aux pastilles : leur absence ne bloque pas la liste.
       Promise.resolve(placesStore.fetchPlaces()).catch((error) => console.warn('[Institutions] Places indisponibles:', error)),
+      loadExternalInstitutions({ force }),
     ])
   } catch (error) {
     console.error('[Institutions] Chargement impossible:', error)
@@ -151,12 +160,12 @@ async function load(force = false) {
 }
 
 function openInstitution(institution) {
-  const id = institution.InstitutionId ?? institution.id
-  if (id != null) router.push({ name: 'InstitutionView', params: { id } })
+  const target = institutionRoute(institution)
+  if (target) router.push(target)
 }
 
 // Une nouvelle recherche ou un nouveau filtre repart du haut de la liste.
-watch(() => [state.searchTerm, state.filters], () => kept.scrollToTop(false))
+watch(() => [state.searchTerm, state.filters, state.status], () => kept.scrollToTop(false))
 watch(scrollTopSignal, () => {
   if (props.active) kept.scrollToTop()
 })

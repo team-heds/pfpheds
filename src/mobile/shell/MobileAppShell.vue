@@ -87,6 +87,7 @@ const MapTab = defineAsyncComponent(() => import('@/mobile/map/MapTab.vue').then
 const SearchTab = defineAsyncComponent(() => import('@/mobile/search/SearchTab.vue').then((module) => module.default))
 const ProfileTab = defineAsyncComponent(() => import('@/mobile/profile/ProfileTab.vue').then((module) => module.default))
 const InstitutionDetailScreen = defineAsyncComponent(() => import('@/mobile/institutions/InstitutionDetailScreen.vue').then((module) => module.default))
+const ExternalInstitutionScreen = defineAsyncComponent(() => import('@/mobile/institutions/ExternalInstitutionScreen.vue').then((module) => module.default))
 const MobileChallengesScreen = defineAsyncComponent(() => import('@/mobile/challenges/MobileChallengesScreen.vue').then((module) => module.default))
 const MobileHousesRankingScreen = defineAsyncComponent(() => import('@/mobile/houses/MobileHousesRankingScreen.vue').then((module) => module.default))
 const MobileHouseScreen = defineAsyncComponent(() => import('@/mobile/houses/MobileHouseScreen.vue').then((module) => module.default))
@@ -107,6 +108,7 @@ const nativeTabs = [
 // le nom de la page étant affiché dans l'écran lui-même) :
 const NATIVE_PAGES = {
   InstitutionView: { component: InstitutionDetailScreen, title: 'Institution' },
+  ExternalInstitutionView: { component: ExternalInstitutionScreen, title: 'Institution' },
   ChallengesPage: { component: MobileChallengesScreen, title: 'Défis du moment' },
   HousesRankingPage: { component: MobileHousesRankingScreen, title: 'Classement des maisons' },
   HouseStatsPage: { component: MobileHouseScreen, title: 'Maison' },

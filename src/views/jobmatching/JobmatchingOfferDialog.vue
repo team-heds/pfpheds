@@ -47,6 +47,7 @@
       </div>
       <p class="jm-dialog__inst">
         <router-link v-if="offer.institutionId" :to="`/institution/${offer.institutionId}`">{{ offer.institution }}</router-link>
+        <router-link v-else-if="offer.externalInstitutionId" :to="`/institution/externe/${offer.externalInstitutionId}`">{{ offer.institution }}</router-link>
         <template v-else>{{ offer.institution }}</template>
       </p>
       <h2 id="jm-dialog-title" class="jm-dialog__title">{{ offer.title }}</h2>

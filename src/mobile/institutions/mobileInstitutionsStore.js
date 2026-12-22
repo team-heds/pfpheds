@@ -7,6 +7,8 @@ export const useMobileInstitutionsStore = defineStore('mobileInstitutions', {
     view: 'list',
     searchTerm: '',
     filters: emptyFilters(),
+    // Statut, à part des filtres partagés avec la carte : '' (toutes), 'partenaire', 'non-partenaire'.
+    status: '',
   }),
   actions: {
     toggle(group, value) {
@@ -14,10 +16,12 @@ export const useMobileInstitutionsStore = defineStore('mobileInstitutions', {
     },
     clearFilters() {
       this.filters = emptyFilters()
+      this.status = ''
     },
     clearAll() {
       this.searchTerm = ''
       this.filters = emptyFilters()
+      this.status = ''
     },
   },
 })

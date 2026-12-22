@@ -10,7 +10,8 @@ const length = (value) => String(value || '').trim().length
 export function validateOfferForm(offer, { today, lastDeadline, partner }) {
   const errors = {}
 
-  if (partner && !offer.institution_id) {
+  // « partner » : institution choisie dans la liste (partenaire ou fiche non partenaire validée).
+  if (partner && !offer.institution_id && !offer.external_institution_id) {
     errors.institution = 'Choisissez votre institution dans la liste, ou indiquez son nom si elle n’y est pas.'
   }
   if (!partner && (length(offer.institution_name) < 2 || length(offer.institution_name) > 160)) {

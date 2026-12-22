@@ -58,7 +58,9 @@ describe('filtres des institutions (mobile)', () => {
     store.clearFilters()
     expect(store.searchTerm).toBe('sion')
     store.toggle('pfp', 'PFP1A')
+    store.status = 'non-partenaire'
     store.clearAll()
+    expect(store.status).toBe('')
     expect(store.searchTerm).toBe('')
     expect(countActiveFilters(store.filters)).toBe(0)
   })
