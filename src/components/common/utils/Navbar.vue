@@ -84,6 +84,7 @@ import GlobalSearch from '@/components/common/utils/GlobalSearch.vue';
 import hedsIcon from '@/assets/images/hespicto.png';
 import { getVotationDestination } from '@/composables/useNavigationDestinations';
 import { hasAdminNavigationAccess } from '@/utils/userAudience';
+import { canSeeJobmatching } from '@/utils/jobmatchingAudience';
 
 const router = useRouter();
 const route = useRoute();
@@ -104,6 +105,7 @@ const allMenuItems = [
   { icon: "pi pi-bookmark", link: "/institution", title: "Institutions" },
   { icon: "pi pi-check", link: "votation_dynamic", title: "Votation", isVotation: true },
   { icon: "pi pi-map-marker", link: "/map", title: "Carte" },
+  { icon: "pi pi-briefcase", link: "/jobmatching", title: "Jobmatching", jobmatchingOnly: true },
   { icon: "pi pi-user-plus", link: "/admin", title: "Admin", adminOnly: true },
   { icon: "pi pi-chart-bar", link: "/admin/dashboard-rm", title: "Dashboard", restrictedAcademicOnly: true }
 ];
@@ -121,6 +123,11 @@ const filteredMenuItems = computed(() => {
       return false;
     }
     
+    // Jobmatching : étudiants physio et administration seulement
+    if (item.jobmatchingOnly && !canSeeJobmatching(userStore.profile)) {
+      return false;
+    }
+
     // Si l'item a une restriction restrictedAcademicOnly
     if (item.restrictedAcademicOnly) {
       return false;

@@ -50,6 +50,29 @@
 .jm-nav__links > a:not(.jm-btn) { padding: 10px 14px; text-decoration: none; font-weight: 500; border-radius: 999px; }
 .jm-nav__links > a.router-link-exact-active:not(.jm-btn) { background: var(--jm-panel); font-weight: 700; }
 .jm-nav__links > .jm-btn { margin-left: 6px; }
+/* Ordinateur : liens puis outils (retour à hedsvs, thème) sur une seule ligne. */
+.jm-nav__links { order: 2; margin-left: auto; }
+@media (min-width: 821px) {
+  .jm-nav { flex-wrap: nowrap; }
+  .jm-brand { flex-shrink: 0; }
+  .jm-nav__links { flex-wrap: nowrap; }
+  .jm-nav__links > a { white-space: nowrap; }
+}
+@media (min-width: 821px) and (max-width: 1279px) {
+  .jm-brand__sub, .jm-nav__platform-long { display: none; }
+  .jm-nav__links > a:not(.jm-btn) { padding-inline: 10px; }
+  .jm-nav__links > .jm-btn { padding-inline: 18px; }
+}
+@media (min-width: 821px) and (max-width: 1099px) {
+  .jm-nav__links > a[href*="#"]:not(.jm-btn) { display: none; }
+}
+.jm-nav__tools { order: 3; display: flex; align-items: center; gap: 2px; }
+.jm-nav__platform {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; box-sizing: border-box;
+  border-radius: 999px; color: var(--jm-soft); text-decoration: none; font-weight: 500; white-space: nowrap;
+}
+.jm .jm-nav__platform { color: var(--jm-soft); }
+.jm .jm-nav__platform:hover { color: var(--jm-ink); }
 
 /* Boutons */
 .jm-btn {
@@ -104,10 +127,36 @@
 .jm-tag--partner { background: var(--jm-yellow); border-color: var(--jm-yellow); font-weight: 700; }
 .jm-tag--other { background: var(--jm-surface); }
 
-@media (max-width: 640px) {
-  .jm-nav { border-radius: 24px; padding: 12px 14px; }
+/* Téléphone et petite tablette : deux lignes au plus.
+   Ligne 1 : marque | retour (ou connexion) + thème. Ligne 2 : Matching, Mon espace, Publier. */
+@media (max-width: 820px) {
+  .jm-header { padding-top: max(12px, env(safe-area-inset-top)); }
+  .jm-nav { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; column-gap: 8px; border-radius: 24px; padding: 8px 8px 8px 14px; }
+  .jm-brand { min-width: 0; min-height: 44px; }
+  .jm-brand__mark { flex-shrink: 0; }
+  .jm-brand__sub { display: none; }
+  .jm-nav__tools { order: 0; grid-column: 2; grid-row: 1; }
+  .jm-nav__links { order: 0; grid-column: 1 / -1; grid-row: 2; margin-left: 0; flex-wrap: nowrap; gap: 2px; min-width: 0; }
   .jm-nav__links > a[href*="#"]:not(.jm-btn) { display: none; }
-  .jm-nav__links > a:not(.jm-btn) { padding: 10px 10px; min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+  .jm-nav__links > a:not(.jm-btn) { padding: 0 12px; min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; white-space: nowrap; }
+  .jm-nav__links > .jm-btn { margin-left: auto; min-height: 44px; padding: 0 16px; white-space: nowrap; }
+  .jm-nav__publish--guest-only { display: none; }
+  .jm-nav__platform-long { display: none; }
+  .jm-nav__platform { padding: 0 8px; }
+  .jm-theme { width: 44px; height: 44px; margin-left: 0; }
+}
+@media (max-width: 400px) {
+  .jm-wrap.jm-header { padding-inline: 12px; }
+  .jm-brand { gap: 8px; }
+  .jm-brand__name { font-size: 19px; }
+  .jm-nav__links > .jm-btn { padding: 0 12px; font-size: 14px; }
+  .jm-nav__links > a:not(.jm-btn) { padding: 0 10px; }
+}
+
+/* Très petits écrans (320 px) : le carré jaune suffit, le nom reste lu par les lecteurs d'écran. */
+@media (max-width: 359px) {
+  .jm-brand__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .jm-brand { min-width: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
