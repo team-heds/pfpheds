@@ -4,7 +4,10 @@
       <header class="jma-heading">
         <div>
           <p class="jma-eyebrow">Administration · physiothérapie</p>
-          <h1>Jobmatching</h1>
+          <h1>
+            Jobmatching
+            <span v-if="!jobmatchingOpen" class="jma-hidden" title="Réglage VITE_JOBMATCHING_OPEN">Masqué au public</span>
+          </h1>
           <p class="jma-copy">
             Les institutions déposent leurs offres sans compte. Relisez chaque offre avant de la publier ;
             elle quitte la page à sa date limite et elle est effacée 90 jours plus tard.
@@ -268,6 +271,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
+import { isJobmatchingOpen } from '@/config/jobmatchingAccess'
 import { useAuthStore } from '@/stores/authStore'
 import {
   deleteExternalInstitution,
@@ -290,6 +294,9 @@ import {
   offerTypeLabel,
   zurichToday,
 } from '@/views/jobmatching/jobmatchingCatalog'
+
+// Rappel : tant que VITE_JOBMATCHING_OPEN n'est pas « true », seule l'administration voit le jobmatching.
+const jobmatchingOpen = isJobmatchingOpen()
 
 const authStore = useAuthStore()
 const offers = ref([])
@@ -520,6 +527,7 @@ onMounted(load)
 .jma-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; padding: 1.5rem; background: linear-gradient(135deg, #071426, #0b213f); border-radius: 1rem; }
 .jma-eyebrow { margin: 0 0 .45rem; color: #f3c300; font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .jma-heading h1 { margin: 0; font-size: clamp(2.2rem, 4vw, 3.6rem); line-height: 1; letter-spacing: -.045em; color: #fff; }
+.jma-hidden { display: inline-block; margin-left: .6rem; padding: .25rem .6rem; vertical-align: middle; border: 1px solid rgba(243, 195, 0, .55); border-radius: 999px; color: #f3c300; font-size: .8rem; font-weight: 700; letter-spacing: 0; }
 .jma-copy { max-width: 68ch; margin: .9rem 0 0; color: rgba(255, 255, 255, .72); line-height: 1.6; }
 .jma-heading__links { display: flex; flex-wrap: wrap; gap: .6rem; }
 .jma-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .6rem .95rem; color: #f7f9fc; background: #102c4e; border: 1px solid #294866; border-radius: .6rem; font: inherit; font-size: .84rem; font-weight: 700; text-decoration: none; cursor: pointer; }

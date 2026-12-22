@@ -1,6 +1,7 @@
 // Pages remplacées par un écran mobile : chargées seulement quand elles s'affichent.
 import { loadWhenShown } from '@/router/loadWhenShown'
 // Routes gestion utilisateurs, formulaires, institutions & détails
+const loadExternalInstitutionView = () => import('@/views/institutions/ExternalInstitutionView.vue')
 export default [
   // Listes utilisateurs
   { path: '/user_list', component: () => import('@/views/admin/users/UserListView.vue'), name: 'UserListView', meta: { requiresAuth: true, need: ['admin', 'editor'] } },
@@ -26,7 +27,7 @@ export default [
 
   // Institutions & détails
   // Fiche « non partenaire » créée par le jobmatching (table jobmatching_institutions).
-  { path: '/institution/externe/:id', component: () => import('@/views/institutions/ExternalInstitutionView.vue'), name: 'ExternalInstitutionView', props: true, meta: { title: 'Institution', requiresAuth: true } },
+  { path: '/institution/externe/:id', component: () => import('@/views/jobmatching/JobmatchingGate.vue'), name: 'ExternalInstitutionView', props: (route) => ({ load: loadExternalInstitutionView, ...route.params }), meta: { title: 'Institution', requiresAuth: true } },
   { path: '/institution/:id', component: loadWhenShown(() => import('@/views/institutions/InstitutionView.vue'), 'InstitutionView'), name: 'InstitutionView', props: true, meta: { requiresAuth: true } },
   { path: '/institution_details/:id', component: () => import('@/views/admin/institutions/InstitutionDetailsView.vue'), name: 'InstitutionDetails', props: true, meta: { requiresAuth: true } },
   { path: '/etudiant/:id/details', component: () => import('@/components/admin/details/EtudiantDetails.vue'), name: 'EtudiantDetails', props: true, meta: { title: 'Fiche étudiant', requiresAuth: true } },

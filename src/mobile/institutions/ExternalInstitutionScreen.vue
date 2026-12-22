@@ -1,6 +1,12 @@
 <template>
   <article class="m-xi">
-    <div v-if="failed" class="m-state" role="alert">
+    <div v-if="!allowed" class="m-state">
+      <span class="m-state__icon" aria-hidden="true"><MIcon name="building" /></span>
+      <p class="m-state__title">Bientôt disponible</p>
+      <p class="m-state__text">Les fiches des institutions non partenaires arrivent avec le jobmatching.</p>
+    </div>
+
+    <div v-else-if="failed" class="m-state" role="alert">
       <span class="m-state__icon" aria-hidden="true"><MIcon name="alert" /></span>
       <p class="m-state__title">Cette institution ne se charge pas</p>
       <p class="m-state__text">Vérifie ta connexion, puis réessaie.</p>
@@ -58,12 +64,17 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import MIcon from '@/mobile/ui/MIcon.vue'
+import { canAccessJobmatching } from '@/config/jobmatchingAccess'
+import { useUserStore } from '@/stores/userStore'
 import { cantonLabel } from '@/views/jobmatching/jobmatchingCatalog'
 import { safeWebsite, useExternalInstitutionPage } from '@/composables/useExternalInstitutionPage'
 
 const route = useRoute()
+const userStore = useUserStore()
 const institutionId = String(route.params.id || '')
-const { institution, offers, loading, failed, missing, load } = useExternalInstitutionPage(() => institutionId)
+// Jobmatching fermé : rien n'est chargé hors administration.
+const allowed = computed(() => canAccessJobmatching(userStore.profile))
+const { institution, offers, loading, failed, missing, load } = useExternalInstitutionPage(() => (allowed.value ? institutionId : ''))
 
 const placeLine = computed(() => {
   const value = institution.value
