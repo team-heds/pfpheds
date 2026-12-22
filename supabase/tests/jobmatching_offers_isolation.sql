@@ -19,7 +19,7 @@ begin
     raise exception 'Jobmatching test requires two auth users';
   end if;
   insert into public.user_track_roles (user_id, track_id, role, is_active)
-  values (current_setting('heds_test.jm_admin_uid')::uuid, 'PHYSIO', 'ADMIN', true)
+  values (current_setting('heds_test.jm_admin_uid')::uuid, 'PHY', 'ADMIN', true)
   on conflict (user_id, track_id, role) do update set is_active = true;
   update public.user_track_roles set is_active = false
   where user_id = current_setting('heds_test.jm_student_uid')::uuid
