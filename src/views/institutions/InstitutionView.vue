@@ -55,6 +55,7 @@
           <i class="pi pi-users"></i> Encadrement
         </button>
         <button
+          v-if="showJobOffers"
           type="button"
           :aria-pressed="activeIndex === 2"
           :class="['iv-nav__btn', { 'iv-nav__btn--active': activeIndex === 2 }]"
@@ -192,7 +193,7 @@
           </div>
 
           <!-- TAB 2 : Offres d'emploi publiées sur le jobmatching -->
-          <div v-show="activeIndex === 2" class="iv-fade">
+          <div v-if="showJobOffers" v-show="activeIndex === 2" class="iv-fade">
             <div class="iv-card">
               <div class="iv-card__head">
                 <span class="iv-card__dot iv-card__dot--yellow"></span>
@@ -254,14 +255,17 @@ import RightSidebar from '@/components/social/library/RightSidebar.vue'
 import SocialThreeColumnLayout from '@/components/common/layouts/SocialThreeColumnLayout.vue'
 import { useInstitutionsStore } from '@/stores/institutionsStore'
 import { usePlacesStore } from '@/stores/placesStore'
+import { useUserStore } from '@/stores/userStore'
 import { openPfpDocument } from '@/service/pfpDocumentMediaService'
 import { db, auth } from '../../../firebase.js'
 import InstitutionLocationMap from '@/components/map/InstitutionLocationMap.vue'
 import { fetchPublicOffers } from '@/service/jobmatchingService'
+import { canAccessJobmatching } from '@/config/jobmatchingAccess'
 import { toOfferCard } from '@/views/jobmatching/jobmatchingCatalog'
 
 
 const route = useRoute()
+const userStore = useUserStore()
 const router = useRouter()
 const institutionsStore = useInstitutionsStore()
 const placesStore = usePlacesStore()
@@ -274,7 +278,9 @@ const institutionMapLink = computed(() => {
 })
 const institutionFiles = ref([])
 const loadingFiles = ref(false)
-const activeIndex = ref(route.query.tab === 'encadrement' ? 1 : route.query.tab === 'offres' ? 2 : 0)
+// Onglet Offres : seulement si le jobmatching est ouvert (ou pour l'administration).
+const showJobOffers = computed(() => canAccessJobmatching(userStore.profile))
+const activeIndex = ref(route.query.tab === 'encadrement' ? 1 : route.query.tab === 'offres' && showJobOffers.value ? 2 : 0)
 const jobOffers = ref([])
 const loadingJobOffers = ref(false)
 const userRole = ref(null)
@@ -304,7 +310,7 @@ onMounted(() => {
 // Offres publiées et ouvertes de cette institution (jobmatching) ; rien si le service manque.
 async function loadJobOffers() {
   const id = institutionId.value
-  if (!id) return
+  if (!id || !showJobOffers.value) return
   loadingJobOffers.value = true
   try {
     const rows = await fetchPublicOffers()
