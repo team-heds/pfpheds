@@ -23,6 +23,8 @@ export default [
   { path: '/feedbacka/:id', component: () => import('@/views/pages/FeedbackaStudentView.vue'), name: 'FeedbackaStudentView', props: true, meta: { title: 'Feedback', requiresAuth: true } },
   { path: '/jobmatching', component: () => import('@/views/jobmatching/JobmatchingHomeView.vue'), name: 'JobmatchingHome', meta: { requiresAuth: false, hideMobileNav: true, immersive: true, title: 'jobmatching' } },
   { path: '/jobmatching/publier', component: () => import('@/views/jobmatching/JobmatchingPublishView.vue'), name: 'JobmatchingPublish', meta: { requiresAuth: false, hideMobileNav: true, immersive: true, title: 'Publier une offre' } },
+  { path: '/jobmatching/matching', component: () => import('@/views/jobmatching/JobmatchingMatchView.vue'), name: 'JobmatchingMatch', meta: { requiresAuth: true, loginRedirect: true, hideMobileNav: true, immersive: true, title: 'Matching' } },
+  { path: '/jobmatching/mon-espace', component: () => import('@/views/jobmatching/JobmatchingSpaceView.vue'), name: 'JobmatchingSpace', meta: { requiresAuth: true, loginRedirect: true, hideMobileNav: true, immersive: true, title: 'Mon espace jobmatching' } },
   { path: '/alpinphysio', component: () => import('@/views/associations/AlpinPhysioView.vue'), name: 'AlpinPhysio', meta: { requiresAuth: false, hideMobileNav: true, immersive: true } },
   { path: '/docs/primevue', component: () => import('@/views/documentation/PrimeVueDocsView.vue'), name: 'PrimeVueDocs', meta: { requiresAuth: true, need: ['super.all'] } },
 ]

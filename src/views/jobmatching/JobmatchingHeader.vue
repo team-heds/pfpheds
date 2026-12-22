@@ -11,8 +11,9 @@
       <nav class="jm-nav__links" aria-label="Navigation principale">
         <a :href="`${base}#offres`">Offres</a>
         <a :href="`${base}#domaines`">Domaines</a>
-        <a :href="`${base}#matching`">Matching</a>
+        <router-link to="/jobmatching/matching">Matching</router-link>
         <a :href="`${base}#publier`">Institutions</a>
+        <router-link v-if="loggedIn" to="/jobmatching/mon-espace">Mon espace</router-link>
         <router-link to="/jobmatching/publier" class="jm-btn jm-btn--yellow jm-btn--sm">Publier une offre</router-link>
         <button
           type="button"
@@ -33,8 +34,11 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useJobmatchingTheme } from './useJobmatchingTheme'
+import { useJobmatchingChoices } from './useJobmatchingChoices'
 
 const route = useRoute()
+const { userId } = useJobmatchingChoices()
+const loggedIn = computed(() => Boolean(userId.value))
 const { isDark, toggleTheme } = useJobmatchingTheme()
 // Sur la homepage, les ancres restent sur la page ; ailleurs elles y ramènent.
 const base = computed(() => (route.path === '/jobmatching' ? '' : '/jobmatching'))

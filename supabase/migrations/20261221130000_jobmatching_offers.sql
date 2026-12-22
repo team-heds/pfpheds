@@ -12,7 +12,9 @@
 --   - visiteur sans compte : liste des institutions partenaires (nom et lieu seulement),
 --     offres publiées et non échues, dépôt d'une offre ; tout passe par des fonctions
 --     contrôlées, jamais par la table ;
---   - étudiant connecté : mêmes lectures, ses propres candidatures et favoris ;
+--   - étudiant connecté : mêmes lectures, ses propres candidatures, favoris, offres écartées
+--     dans le matching et critères de matching ; chaque candidature sur la plateforme est
+--     transmise par e-mail à l'institution (même serveur que l'annonce aux administrateurs) ;
 --   - administration (public.app_is_privileged()) : lecture et validation de toutes les offres
 --     et candidatures.
 
@@ -94,11 +96,18 @@ create table if not exists public.jobmatching_applications (
   user_id uuid not null references auth.users(id) on delete cascade,
   message text check (message is null or length(message) <= 2000),
   status text not null default 'envoyee' check (status in ('envoyee', 'vue', 'entretien', 'acceptee', 'refusee', 'retiree')),
+  notified_at timestamptz,
+  notify_attempts integer not null default 0 check (notify_attempts between 0 and 50),
   unique (offer_id, user_id)
 );
 
 create index if not exists jobmatching_applications_user_idx
   on public.jobmatching_applications (user_id, created_at desc);
+create index if not exists jobmatching_applications_offer_idx
+  on public.jobmatching_applications (offer_id);
+create index if not exists jobmatching_applications_notify_idx
+  on public.jobmatching_applications (created_at)
+  where status = 'envoyee' and notified_at is null;
 
 alter table public.jobmatching_applications enable row level security;
 
@@ -149,6 +158,68 @@ create policy jobmatching_favorites_own_delete on public.jobmatching_favorites
 for delete to authenticated
 using (user_id = (select auth.uid()));
 
+-- Offres écartées dans le matching (« Pas pour moi ») : elles ne reviennent plus dans la pile.
+create table if not exists public.jobmatching_dismissals (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  offer_id uuid not null references public.jobmatching_offers(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, offer_id)
+);
+
+create index if not exists jobmatching_dismissals_offer_idx
+  on public.jobmatching_dismissals (offer_id);
+
+alter table public.jobmatching_dismissals enable row level security;
+
+revoke all on table public.jobmatching_dismissals from public, anon, authenticated;
+grant select, insert, delete on table public.jobmatching_dismissals to authenticated;
+grant all on table public.jobmatching_dismissals to service_role;
+
+create policy jobmatching_dismissals_own_read on public.jobmatching_dismissals
+for select to authenticated
+using (user_id = (select auth.uid()));
+
+create policy jobmatching_dismissals_own_insert on public.jobmatching_dismissals
+for insert to authenticated
+with check (user_id = (select auth.uid()));
+
+create policy jobmatching_dismissals_own_delete on public.jobmatching_dismissals
+for delete to authenticated
+using (user_id = (select auth.uid()));
+
+-- Critères de matching choisis par l'étudiant (cantons, langues, domaines, types d'offre).
+create table if not exists public.jobmatching_preferences (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  cantons text[] not null default '{}' check (cardinality(cantons) <= 26),
+  languages text[] not null default '{}' check (languages <@ array['fr', 'de', 'it', 'en']::text[]),
+  domains text[] not null default '{}' check (domains <@ array['musculo', 'neuro_geriatrie', 'soins_aigus', 'readaptation', 'ambulatoire', 'pediatrie']::text[]),
+  offer_types text[] not null default '{}' check (offer_types <@ array['emploi', 'remplacement', 'job_ete']::text[]),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.jobmatching_preferences enable row level security;
+
+revoke all on table public.jobmatching_preferences from public, anon, authenticated;
+grant select, insert, update on table public.jobmatching_preferences to authenticated;
+grant all on table public.jobmatching_preferences to service_role;
+
+create policy jobmatching_preferences_own_read on public.jobmatching_preferences
+for select to authenticated
+using (user_id = (select auth.uid()));
+
+create policy jobmatching_preferences_own_insert on public.jobmatching_preferences
+for insert to authenticated
+with check (user_id = (select auth.uid()));
+
+create policy jobmatching_preferences_own_update on public.jobmatching_preferences
+for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+create or replace trigger jobmatching_preferences_updated_at
+before update on public.jobmatching_preferences
+for each row execute function public.set_updated_at();
+
 -- 3. Lectures publiques ----------------------------------------------------------------------
 
 -- Institutions partenaires proposées dans le formulaire : identifiant, nom et lieu seulement
@@ -188,7 +259,8 @@ returns table (
   application_mode text,
   contact_email text,
   apply_url text,
-  published_at timestamptz
+  published_at timestamptz,
+  language text
 )
 language sql
 stable
@@ -200,8 +272,10 @@ as $$
          o.application_mode,
          case when o.application_mode = 'email' then o.contact_email end,
          case when o.application_mode = 'lien' then o.apply_url end,
-         coalesce(o.reviewed_at, o.created_at)
+         coalesce(o.reviewed_at, o.created_at),
+         nullif(lower(btrim(coalesce(i."Language", ''))), '')
   from public.jobmatching_offers o
+  left join public.institutions i on i."InstitutionId" = o.institution_id
   where o.status = 'published'
     and o.deadline >= (now() at time zone 'Europe/Zurich')::date
   order by o.deadline, o.created_at;
@@ -375,7 +449,9 @@ begin
   values (p_offer_id, v_user, nullif(btrim(coalesce(p_message, '')), ''))
   on conflict (offer_id, user_id) do update
     set status = 'envoyee',
-        message = excluded.message
+        message = excluded.message,
+        notified_at = null,
+        notify_attempts = 0
     where public.jobmatching_applications.status = 'retiree'
   returning id into v_id;
 
@@ -402,16 +478,145 @@ begin
 end;
 $$;
 
+-- 6. Espace étudiant et suivi --------------------------------------------------------------
+
+-- Candidatures de l'étudiant connecté, avec l'offre, même fermée ou retirée de la page.
+create or replace function public.jobmatching_my_applications()
+returns table (
+  id uuid,
+  offer_id uuid,
+  status text,
+  message text,
+  created_at timestamptz,
+  updated_at timestamptz,
+  title text,
+  institution_id text,
+  institution_name text,
+  locality text,
+  canton text,
+  deadline date,
+  offer_open boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.id, a.offer_id, a.status, a.message, a.created_at, a.updated_at,
+         o.title, o.institution_id, o.institution_name, o.locality, o.canton, o.deadline,
+         (o.status = 'published' and o.deadline >= (now() at time zone 'Europe/Zurich')::date)
+  from public.jobmatching_applications a
+  join public.jobmatching_offers o on o.id = a.offer_id
+  where a.user_id = (select auth.uid())
+  order by a.created_at desc;
+$$;
+
+-- Favoris de l'étudiant connecté ; une offre fermée reste listée, marquée comme telle.
+create or replace function public.jobmatching_my_favorites()
+returns table (
+  offer_id uuid,
+  liked_at timestamptz,
+  title text,
+  institution_id text,
+  institution_name text,
+  offer_type text,
+  domain text,
+  locality text,
+  canton text,
+  deadline date,
+  offer_open boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select f.offer_id, f.created_at, o.title, o.institution_id, o.institution_name, o.offer_type, o.domain,
+         o.locality, o.canton, o.deadline,
+         (o.status = 'published' and o.deadline >= (now() at time zone 'Europe/Zurich')::date)
+  from public.jobmatching_favorites f
+  join public.jobmatching_offers o on o.id = f.offer_id
+  where f.user_id = (select auth.uid())
+    and o.status in ('published', 'archived')
+  order by o.deadline, f.created_at desc;
+$$;
+
+-- Critères de matching : ceux enregistrés, sinon le canton de la fiche étudiant physio.
+create or replace function public.jobmatching_my_preferences()
+returns table (cantons text[], languages text[], domains text[], offer_types text[], saved boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.cantons, p.languages, p.domains, p.offer_types, true
+  from public.jobmatching_preferences p
+  where p.user_id = (select auth.uid())
+  union all
+  select coalesce((
+           select array[upper(btrim(sp.canton))]
+           from public."StudentsPhysio" sp
+           where sp.user_id = (select auth.uid())
+             and upper(btrim(coalesce(sp.canton, ''))) ~ '^[A-Z]{2}$'
+           limit 1
+         ), '{}'::text[]),
+         '{}'::text[], '{}'::text[], '{}'::text[], false
+  where (select auth.uid()) is not null
+    and not exists (select 1 from public.jobmatching_preferences p where p.user_id = (select auth.uid()));
+$$;
+
+-- Candidatures d'une offre, pour l'administration (nom et e-mail de l'étudiant).
+create or replace function public.jobmatching_offer_applications(p_offer_id uuid)
+returns table (
+  id uuid,
+  status text,
+  message text,
+  created_at timestamptz,
+  notified_at timestamptz,
+  student_name text,
+  student_email text,
+  student_class text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not coalesce(public.app_is_privileged(), false) then
+    raise exception 'Accès réservé à l''administration.' using errcode = '42501';
+  end if;
+  return query
+  select a.id, a.status, a.message, a.created_at, a.notified_at,
+         nullif(btrim(coalesce(up.forname, '') || ' ' || coalesce(up.family_name, '')), ''),
+         coalesce(up.email, u.email::text),
+         nullif(btrim(coalesce(up.pfp_cohort, up.classe, '')), '')
+  from public.jobmatching_applications a
+  join auth.users u on u.id = a.user_id
+  left join public.user_profiles up on up.user_id = a.user_id
+  where a.offer_id = p_offer_id
+  order by a.created_at;
+end;
+$$;
+
 revoke all on function public.jobmatching_partner_institutions() from public;
 revoke all on function public.jobmatching_public_offers() from public;
 revoke all on function public.submit_jobmatching_offer(jsonb) from public;
 revoke all on function public.apply_jobmatching_offer(uuid, text) from public;
 revoke all on function public.withdraw_jobmatching_application(uuid) from public;
+revoke all on function public.jobmatching_my_applications() from public;
+revoke all on function public.jobmatching_my_favorites() from public;
+revoke all on function public.jobmatching_my_preferences() from public;
+revoke all on function public.jobmatching_offer_applications(uuid) from public;
 
 grant execute on function public.jobmatching_partner_institutions() to anon, authenticated, service_role;
 grant execute on function public.jobmatching_public_offers() to anon, authenticated, service_role;
 grant execute on function public.submit_jobmatching_offer(jsonb) to anon, authenticated, service_role;
 grant execute on function public.apply_jobmatching_offer(uuid, text) to authenticated, service_role;
 grant execute on function public.withdraw_jobmatching_application(uuid) to authenticated, service_role;
+grant execute on function public.jobmatching_my_applications() to authenticated, service_role;
+grant execute on function public.jobmatching_my_favorites() to authenticated, service_role;
+grant execute on function public.jobmatching_my_preferences() to authenticated, service_role;
+grant execute on function public.jobmatching_offer_applications(uuid) to authenticated, service_role;
 
 notify pgrst, 'reload schema';

@@ -47,7 +47,8 @@
 .jm-brand__name { font-family: var(--jm-display); font-weight: 900; font-size: 21px; }
 .jm-brand__sub { font-size: 13px; color: var(--jm-soft); }
 .jm-nav__links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.jm-nav__links > a:not(.jm-btn) { padding: 10px 14px; text-decoration: none; font-weight: 500; }
+.jm-nav__links > a:not(.jm-btn) { padding: 10px 14px; text-decoration: none; font-weight: 500; border-radius: 999px; }
+.jm-nav__links > a.router-link-exact-active:not(.jm-btn) { background: var(--jm-panel); font-weight: 700; }
 .jm-nav__links > .jm-btn { margin-left: 6px; }
 
 /* Boutons */
@@ -105,7 +106,8 @@
 
 @media (max-width: 640px) {
   .jm-nav { border-radius: 24px; padding: 12px 14px; }
-  .jm-nav__links > a:not(.jm-btn) { display: none; }
+  .jm-nav__links > a[href*="#"]:not(.jm-btn) { display: none; }
+  .jm-nav__links > a:not(.jm-btn) { padding: 10px 10px; min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
 }
 
 @media (prefers-reduced-motion: reduce) {

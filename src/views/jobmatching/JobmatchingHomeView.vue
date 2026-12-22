@@ -114,12 +114,12 @@
                 <button
                   type="button"
                   class="jm-save"
-                  :class="{ 'is-saved': saved[offer.id] }"
-                  :aria-pressed="saved[offer.id] ? 'true' : 'false'"
-                  aria-label="Enregistrer l’offre"
-                  @click="saved[offer.id] = !saved[offer.id]"
+                  :class="{ 'is-saved': isSaved(offer.id) }"
+                  :aria-pressed="isSaved(offer.id) ? 'true' : 'false'"
+                  :aria-label="isSaved(offer.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+                  @click="toggleSave(offer)"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" :fill="saved[offer.id] ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" :fill="isSaved(offer.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
                 </button>
               </div>
               <span class="jm-job__inst">{{ offer.institution }}</span>
@@ -153,6 +153,7 @@
           Voir les {{ filteredOffers.length }} offres
         </button>
         <p v-if="demo" class="jm-note">Offres d’exemple : les offres réelles n’ont pas pu être chargées.</p>
+        <p v-if="saveError" class="jm-note" role="alert">{{ saveError }}</p>
       </div>
     </section>
 
@@ -187,11 +188,11 @@
         <div class="jm-match__text">
           <h2 class="jm-display">J’aime, pas pour moi, suivante.</h2>
           <p class="jm-body">
-            Dans hedsvs, les offres défilent une à une, triées selon ton profil&nbsp;: langues, canton, domaines.
-            Tes coups de cœur restent dans ton profil, avec leur date limite. Essaie avec les boutons de la carte.
+            Les offres défilent une à une, triées selon tes critères&nbsp;: canton, langues, domaines.
+            Tes coups de cœur restent dans ton espace, avec leur date limite. Essaie avec les boutons de la carte.
           </p>
-          <a href="/home" class="jm-btn jm-btn--yellow">Ouvrir le matching</a>
-          <span class="jm-small">Connexion avec ton compte HEdS.</span>
+          <router-link to="/jobmatching/matching" class="jm-btn jm-btn--yellow">Ouvrir le matching</router-link>
+          <span class="jm-small">{{ isLoggedIn ? 'Tes favoris et tes candidatures sont dans « Mon espace ».' : 'Connexion avec ton compte HEdS.' }}</span>
         </div>
       </div>
     </section>
@@ -221,61 +222,17 @@
       </div>
     </footer>
 
-    <dialog ref="offerDialog" class="jm-dialog" aria-labelledby="jm-dialog-title" @close="selected = null" @click.self="closeOffer">
-      <div v-if="selected" class="jm-dialog__inner">
-        <div class="jm-dialog__head">
-          <div class="jm-tags">
-            <span class="jm-tag" :class="selected.partner ? 'jm-tag--partner' : 'jm-tag--other'">
-              {{ selected.partner ? 'Partenaire HEdS' : 'Non partenaire' }}
-            </span>
-            <span class="jm-tag">{{ selected.type }}</span>
-            <span class="jm-tag">{{ selected.domain }}</span>
-          </div>
-          <button type="button" class="jm-dialog__close" aria-label="Fermer" @click="closeOffer">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-        </div>
-        <p class="jm-job__inst">{{ selected.institution }}</p>
-        <h2 id="jm-dialog-title" class="jm-dialog__title">{{ selected.title }}</h2>
-        <dl class="jm-facts">
-          <div><dt>Lieu</dt><dd>{{ selected.place }}</dd></div>
-          <div><dt>Taux et durée</dt><dd>{{ selected.rate }}</dd></div>
-          <div v-if="selected.startsOn"><dt>Début</dt><dd>{{ longDate(selected.startsOn) }}</dd></div>
-          <div><dt>Date limite</dt><dd>{{ selected.deadline ? longDate(selected.deadline) : selected.until }}</dd></div>
-        </dl>
-        <p v-if="selected.description" class="jm-dialog__text">{{ selected.description }}</p>
-
-        <div class="jm-apply">
-          <template v-if="demo">
-            <p class="jm-small">Offre d’exemple : la candidature n’est pas disponible.</p>
-          </template>
-          <template v-else-if="selected.applicationMode === 'email' && selected.contactEmail">
-            <a class="jm-btn jm-btn--yellow" :href="`mailto:${selected.contactEmail}?subject=${encodeURIComponent('Candidature : ' + selected.title)}`">Postuler par e-mail</a>
-            <span class="jm-small">{{ selected.contactEmail }}</span>
-          </template>
-          <template v-else-if="selected.applicationMode === 'lien' && selected.applyUrl">
-            <a class="jm-btn jm-btn--yellow" :href="selected.applyUrl" target="_blank" rel="noopener noreferrer">Postuler sur le site de l’institution</a>
-          </template>
-          <template v-else-if="applied[selected.id]">
-            <p class="jm-apply__done" role="status">Candidature envoyée. Tu la retrouves dans ton profil, avec son suivi.</p>
-          </template>
-          <template v-else-if="isLoggedIn">
-            <label class="jm-field">
-              <span>Un mot pour l’institution (facultatif)</span>
-              <textarea v-model="applyMessage" rows="3" maxlength="2000" placeholder="Tes disponibilités, ce qui t’intéresse dans ce poste…"></textarea>
-            </label>
-            <button type="button" class="jm-btn jm-btn--yellow" :disabled="applying" @click="apply">
-              {{ applying ? 'Envoi…' : 'Postuler avec mon compte HEdS' }}
-            </button>
-          </template>
-          <template v-else>
-            <router-link class="jm-btn jm-btn--yellow" :to="{ path: '/home', query: { redirect: '/jobmatching' } }">Me connecter pour postuler</router-link>
-            <span class="jm-small">Avec ton compte HEdS : la candidature et son suivi restent dans ton profil.</span>
-          </template>
-          <p v-if="applyError" class="jm-apply__error" role="alert">{{ applyError }}</p>
-        </div>
-      </div>
-    </dialog>
+    <JobmatchingOfferDialog
+      ref="offerDialog"
+      :offer="selected"
+      :demo="demo"
+      :logged-in="isLoggedIn"
+      :applied="Boolean(selected && hasApplied(selected.id))"
+      :favorite="Boolean(selected && isFavorite(selected.id))"
+      @closed="onDialogClosed"
+      @applied="onApplied"
+      @toggle-favorite="toggleSave"
+    />
   </div>
 </template>
 
@@ -285,8 +242,10 @@ import './jobmatching-theme.css'
 import JobmatchingHeader from './JobmatchingHeader.vue'
 import { useJobmatchingTheme } from './useJobmatchingTheme'
 import { INSTITUTION_STEPS, OFFERS as DEMO_OFFERS, OFFER_TYPES, PARTNER_STATUSES, filterOffers } from './jobmatchingDemo'
-import { countByDomain, formatLongDate, toOfferCard } from './jobmatchingCatalog'
-import { applyToOffer, fetchPublicOffers, jobmatchingErrorMessage } from '@/service/jobmatchingService'
+import JobmatchingOfferDialog from './JobmatchingOfferDialog.vue'
+import { useJobmatchingChoices } from './useJobmatchingChoices'
+import { countByDomain, toOfferCard } from './jobmatchingCatalog'
+import { fetchPublicOffers, jobmatchingErrorMessage } from '@/service/jobmatchingService'
 import { useAuthStore } from '@/stores/authStore'
 
 const PAGE_SIZE = 6
@@ -300,11 +259,12 @@ const normalize = (value) =>
 
 export default {
   name: 'JobmatchingHomeView',
-  components: { JobmatchingHeader },
+  components: { JobmatchingHeader, JobmatchingOfferDialog },
   setup() {
     const { isDark } = useJobmatchingTheme()
     const authStore = useAuthStore()
-    return { isDark, authStore }
+    const jobChoices = useJobmatchingChoices()
+    return { isDark, authStore, jobChoices }
   },
   data() {
     return {
@@ -321,15 +281,12 @@ export default {
       selectedDomain: null,
       types: Object.fromEntries(OFFER_TYPES.map((type) => [type, true])),
       statuses: Object.fromEntries(PARTNER_STATUSES.map((status) => [status, true])),
-      saved: {},
+      demoSaved: {},
+      saveError: '',
       cardIndex: 0,
       favCount: 0,
       swipeDirection: 0,
       selected: null,
-      applyMessage: '',
-      applying: false,
-      applyError: '',
-      applied: {},
     }
   },
   computed: {
@@ -382,9 +339,11 @@ export default {
       this.showAll = false
     },
   },
-  mounted() {
+  async mounted() {
     document.title = 'jobmatching · HEdS physiothérapie'
-    this.load()
+    await this.load()
+    if (this.isLoggedIn && !this.demo) this.jobChoices.load()
+    this.openFromQuery()
   },
   beforeUnmount() {
     clearTimeout(this.swipeTimer)
@@ -404,9 +363,6 @@ export default {
         this.loading = false
       }
     },
-    longDate(iso) {
-      return formatLongDate(iso)
-    },
     toggleDomain(label) {
       this.selectedDomain = this.selectedDomain === label ? null : label
     },
@@ -414,27 +370,48 @@ export default {
       this.showAll = false
       document.getElementById('offres')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     },
+    isFavorite(id) {
+      return this.jobChoices.isFavorite(id)
+    },
+    hasApplied(id) {
+      return this.jobChoices.hasApplied(id)
+    },
+    isSaved(id) {
+      return this.demo ? Boolean(this.demoSaved[id]) : this.isFavorite(id)
+    },
+    async toggleSave(offer) {
+      this.saveError = ''
+      if (this.demo) {
+        this.demoSaved = { ...this.demoSaved, [offer.id]: !this.demoSaved[offer.id] }
+        return
+      }
+      if (!this.isLoggedIn) {
+        this.$router.push({ path: '/home', query: { redirect: `/jobmatching?offre=${offer.id}` } })
+        return
+      }
+      try {
+        await this.jobChoices.toggleFavorite(offer.id)
+      } catch (error) {
+        this.saveError = jobmatchingErrorMessage(error)
+      }
+    },
+    // Lien direct vers une offre (/jobmatching?offre=…), depuis une fiche institution ou un favori.
+    openFromQuery() {
+      const id = this.$route.query.offre
+      if (!id) return
+      const offer = this.offers.find((candidate) => candidate.id === id)
+      if (offer) this.openOffer(offer)
+    },
     openOffer(offer) {
       this.selected = offer
-      this.applyMessage = ''
-      this.applyError = ''
-      this.$refs.offerDialog?.showModal?.()
+      this.$nextTick(() => this.$refs.offerDialog?.open())
     },
-    closeOffer() {
-      this.$refs.offerDialog?.close?.()
+    onDialogClosed() {
+      this.selected = null
+      if (this.$route.query.offre) this.$router.replace({ query: { ...this.$route.query, offre: undefined } })
     },
-    async apply() {
-      if (!this.selected || this.applying) return
-      this.applying = true
-      this.applyError = ''
-      try {
-        await applyToOffer(this.selected.id, this.applyMessage)
-        this.applied = { ...this.applied, [this.selected.id]: true }
-      } catch (error) {
-        this.applyError = jobmatchingErrorMessage(error)
-      } finally {
-        this.applying = false
-      }
+    onApplied(offer) {
+      this.jobChoices.markApplied(offer.id)
     },
     swipe(direction) {
       if (this.swipeDirection !== 0) return
@@ -598,28 +575,6 @@ export default {
 .jm-more { align-self: center; margin-top: 4px; background: transparent; color: var(--jm-ink); font: inherit; font-weight: 700; cursor: pointer; }
 .jm-job__foot .jm-btn { background: transparent; color: var(--jm-ink); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
 .jm-card--empty { display: grid; place-items: center; padding: 32px; text-align: center; }
-.jm-dialog {
-  width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--jm-line);
-  border-radius: 28px; background: var(--jm-surface); color: var(--jm-ink); box-shadow: 0 30px 80px rgba(var(--jm-shadow), 0.3);
-}
-.jm-dialog::backdrop { background: rgba(18, 17, 16, 0.55); backdrop-filter: blur(2px); }
-.jm-dialog__inner { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
-.jm-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.jm-dialog__close { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid var(--jm-line); border-radius: 999px; background: var(--jm-surface); color: var(--jm-ink); display: grid; place-items: center; cursor: pointer; }
-.jm-dialog__title { font-family: var(--jm-display); font-weight: 900; font-size: clamp(26px, 4vw, 34px); line-height: 1.05; letter-spacing: -0.02em; }
-.jm-dialog__text { font-size: 16px; line-height: 1.6; color: var(--jm-muted); white-space: pre-line; overflow-wrap: anywhere; }
-.jm-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 0; padding: 16px; background: var(--jm-panel); border-radius: 18px; }
-.jm-facts dt { font-size: 12px; font-weight: 700; color: var(--jm-soft); }
-.jm-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 500; }
-.jm-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--jm-line); }
-.jm-apply .jm-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
-.jm-apply .jm-btn:disabled { opacity: 0.6; cursor: progress; }
-.jm-apply__done { padding: 12px 16px; border-radius: 14px; background: var(--jm-panel); font-weight: 500; }
-.jm-apply__error { flex-basis: 100%; color: #b3261e; font-weight: 500; }
-.jm--dark .jm-apply__error { color: #ffb4ab; }
-.jm-field { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: var(--jm-soft); }
-.jm-field textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--jm-line-strong); border-radius: 14px; background: var(--jm-bg); color: var(--jm-ink); font: inherit; font-size: 16px; font-weight: 400; resize: vertical; }
-.jm-field textarea:focus-visible { outline: 3px solid var(--jm-yellow); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .jm-float { display: none; }
@@ -635,8 +590,6 @@ export default {
   .jm-domains { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .jm-domain { padding: 14px; }
   .jm-match { padding: 28px 20px 48px; border-radius: 28px; }
-  .jm-dialog__inner { padding: 22px 18px; }
-  .jm-facts { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

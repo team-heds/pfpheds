@@ -38,6 +38,22 @@ export const CANTONS = [
   ['GL', 'Glaris'], ['SH', 'Schaffhouse'], ['AR', 'Appenzell Rh.-Ext.'], ['AI', 'Appenzell Rh.-Int.'],
 ].map(([key, label]) => ({ key, label }))
 
+export const LANGUAGE_OPTIONS = [
+  { key: 'fr', label: 'Français' },
+  { key: 'de', label: 'Allemand' },
+  { key: 'it', label: 'Italien' },
+  { key: 'en', label: 'Anglais' },
+]
+
+export const APPLICATION_STATUSES = [
+  { key: 'envoyee', label: 'Envoyée', tone: 'neutral' },
+  { key: 'vue', label: 'Vue par l’institution', tone: 'neutral' },
+  { key: 'entretien', label: 'Entretien', tone: 'good' },
+  { key: 'acceptee', label: 'Acceptée', tone: 'good' },
+  { key: 'refusee', label: 'Non retenue', tone: 'muted' },
+  { key: 'retiree', label: 'Retirée', tone: 'muted' },
+]
+
 export const OFFER_STATUSES = [
   { key: 'pending', label: 'À valider' },
   { key: 'published', label: 'Publiée' },
@@ -49,6 +65,8 @@ const label = (options, key) => options.find((option) => option.key === key)?.la
 export const domainLabel = (key) => label(DOMAIN_OPTIONS, key)
 export const offerTypeLabel = (key) => label(OFFER_TYPE_OPTIONS, key)
 export const offerStatusLabel = (key) => label(OFFER_STATUSES, key)
+export const applicationStatusLabel = (key) => label(APPLICATION_STATUSES, key)
+export const cantonLabel = (key) => label(CANTONS, key)
 
 const DAY = 24 * 60 * 60 * 1000
 const toUtcDay = (iso) => {
@@ -96,6 +114,12 @@ export function toOfferCard(row, today = zurichToday()) {
     applicationMode: row.application_mode,
     contactEmail: row.contact_email || null,
     applyUrl: row.apply_url || null,
+    institutionId: row.institution_id || null,
+    domainKey: row.domain,
+    typeKey: row.offer_type,
+    canton: row.canton,
+    locality: row.locality,
+    language: row.language || null,
   }
 }
 

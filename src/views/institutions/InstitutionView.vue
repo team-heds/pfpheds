@@ -54,6 +54,15 @@
         >
           <i class="pi pi-users"></i> Encadrement
         </button>
+        <button
+          type="button"
+          :aria-pressed="activeIndex === 2"
+          :class="['iv-nav__btn', { 'iv-nav__btn--active': activeIndex === 2 }]"
+          @click="activeIndex = 2"
+        >
+          <i class="pi pi-briefcase"></i> Offres
+          <span v-if="jobOffers.length" class="iv-nav__count">{{ jobOffers.length }}</span>
+        </button>
       </nav>
 
       <div class="iv-layout">
@@ -181,6 +190,37 @@
               <p class="iv-card__empty">Aucun PDF disponible pour cette institution.</p>
             </div>
           </div>
+
+          <!-- TAB 2 : Offres d'emploi publiées sur le jobmatching -->
+          <div v-show="activeIndex === 2" class="iv-fade">
+            <div class="iv-card">
+              <div class="iv-card__head">
+                <span class="iv-card__dot iv-card__dot--yellow"></span>
+                <h3 class="iv-card__title">Offres d’emploi</h3>
+                <span v-if="jobOffers.length" class="iv-card__count">{{ jobOffers.length }}</span>
+              </div>
+              <div v-if="loadingJobOffers" class="iv-card__loading">
+                <i class="pi pi-spin pi-spinner"></i> Chargement des offres…
+              </div>
+              <ul v-else-if="jobOffers.length" class="iv-jobs">
+                <li v-for="offer in jobOffers" :key="offer.id" class="iv-job">
+                  <div class="iv-job__main">
+                    <span class="iv-job__date" :class="{ 'iv-job__date--soon': offer.closingSoon }">Jusqu’au {{ offer.until }}</span>
+                    <strong class="iv-job__title">{{ offer.title }}</strong>
+                    <span class="iv-job__meta">{{ offer.type }} · {{ offer.domain }} · {{ offer.rate }}</span>
+                  </div>
+                  <router-link class="iv-job__go" :to="{ path: '/jobmatching', query: { offre: offer.id } }">
+                    Voir et postuler <i class="pi pi-arrow-right"></i>
+                  </router-link>
+                </li>
+              </ul>
+              <p v-else class="iv-card__empty">
+                Aucune offre ouverte pour le moment.
+                <router-link to="/jobmatching/publier">L’institution peut publier ses places ici.</router-link>
+              </p>
+              <router-link to="/jobmatching" class="iv-jobs__all">Toutes les offres du jobmatching</router-link>
+            </div>
+          </div>
         </main>
 
         <!-- RIGHT: MAP -->
@@ -217,6 +257,8 @@ import { usePlacesStore } from '@/stores/placesStore'
 import { openPfpDocument } from '@/service/pfpDocumentMediaService'
 import { db, auth } from '../../../firebase.js'
 import InstitutionLocationMap from '@/components/map/InstitutionLocationMap.vue'
+import { fetchPublicOffers } from '@/service/jobmatchingService'
+import { toOfferCard } from '@/views/jobmatching/jobmatchingCatalog'
 
 
 const route = useRoute()
@@ -232,7 +274,9 @@ const institutionMapLink = computed(() => {
 })
 const institutionFiles = ref([])
 const loadingFiles = ref(false)
-const activeIndex = ref(route.query.tab === 'encadrement' ? 1 : 0)
+const activeIndex = ref(route.query.tab === 'encadrement' ? 1 : route.query.tab === 'offres' ? 2 : 0)
+const jobOffers = ref([])
+const loadingJobOffers = ref(false)
 const userRole = ref(null)
 
 let placesRefInstance = null
@@ -254,7 +298,24 @@ const formatUrl = (url) => {
 onMounted(() => {
   loadInstitution()
   listenUserRole()
+  loadJobOffers()
 })
+
+// Offres publiées et ouvertes de cette institution (jobmatching) ; rien si le service manque.
+async function loadJobOffers() {
+  const id = institutionId.value
+  if (!id) return
+  loadingJobOffers.value = true
+  try {
+    const rows = await fetchPublicOffers()
+    jobOffers.value = rows.filter((row) => String(row.institution_id) === String(id)).map((row) => toOfferCard(row))
+  } catch (error) {
+    console.warn('[Jobmatching] Offres de l’institution indisponibles.', error)
+    jobOffers.value = []
+  } finally {
+    loadingJobOffers.value = false
+  }
+}
 
 onBeforeUnmount(() => {
   detachPlacesListener()
@@ -266,6 +327,7 @@ watch(institutionId, (newId, oldId) => {
   console.log('👀 Watch: institutionId changé de', oldId, 'vers', newId)
   if (newId) {
     loadInstitution()
+    loadJobOffers()
   }
 })
 
@@ -635,6 +697,33 @@ function listenUserRole() {
 .iv-card__dot--green  { background: #22c55e; }
 .iv-card__dot--purple { background: #8b5cf6; }
 .iv-card__dot--red    { background: #ef4444; }
+.iv-card__dot--yellow { background: #f3c300; }
+
+/* ====== OFFRES (jobmatching) ====== */
+.iv-nav__count {
+  min-width: 1.35rem; padding: .05rem .4rem; border-radius: 999px; box-sizing: border-box;
+  background: #f3c300; color: #26231c; font-size: .72rem; font-weight: 700; text-align: center;
+}
+.iv-jobs { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.iv-job {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: 1rem 1.1rem; border: 1px solid var(--surface-border); border-radius: 1rem;
+}
+.iv-job__main { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.iv-job__date {
+  align-self: flex-start; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
+  background: var(--surface-ground); color: var(--text-color-secondary);
+}
+.iv-job__date--soon { background: #f3c300; color: #26231c; }
+.iv-job__title { font-size: 1rem; color: var(--text-color); overflow-wrap: anywhere; }
+.iv-job__meta { font-size: .85rem; color: var(--text-color-secondary); }
+.iv-job__go {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px;
+  background: #f3c300; color: #26231c; font-weight: 700; font-size: .85rem; text-decoration: none;
+}
+.iv-job__go:hover { background: #e2b500; }
+.iv-job__go:focus-visible, .iv-jobs__all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.iv-jobs__all { font-size: .85rem; font-weight: 600; color: var(--text-color); }
 .iv-card__title {
   font-size: 1.05rem; font-weight: 700;
   color: var(--text-color); margin: 0;

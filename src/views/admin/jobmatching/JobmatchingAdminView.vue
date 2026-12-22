@@ -64,6 +64,62 @@
           </dl>
           <p v-if="offer.description" class="jma-card__text">{{ offer.description }}</p>
 
+          <details
+            v-if="offer.application_mode === 'plateforme' && offer.applicationsCount"
+            class="jma-apps"
+            @toggle="(event) => event.target.open && loadApplications(offer)"
+          >
+            <summary>Candidatures ({{ offer.applicationsCount }})</summary>
+            <p v-if="applications[offer.id] === undefined" class="jma-apps__hint">Chargement…</p>
+            <ul v-else class="jma-apps__list">
+              <li v-for="item in applications[offer.id]" :key="item.id" class="jma-apps__item">
+                <div class="jma-apps__who">
+                  <strong>{{ item.student_name || 'Étudiant·e' }}</strong>
+                  <span v-if="item.student_class">{{ item.student_class }}</span>
+                  <a v-if="item.student_email" :href="`mailto:${item.student_email}`">{{ item.student_email }}</a>
+                  <span class="jma-apps__when">
+                    Envoyée le {{ formatDateTime(item.created_at) }} ·
+                    {{ item.notified_at ? `transmise à l’institution le ${formatDateTime(item.notified_at)}` : 'transmission à l’institution en attente' }}
+                  </span>
+                </div>
+                <p v-if="item.message" class="jma-apps__message">{{ item.message }}</p>
+                <label class="jma-apps__status">
+                  <span>Suivi</span>
+                  <select
+                    :value="item.status"
+                    :disabled="item.status === 'retiree' || savingApplication === item.id"
+                    @change="(event) => updateApplication(item, event.target.value)"
+                  >
+                    <option v-for="status in applicationStatusOptions(item)" :key="status.key" :value="status.key">{{ status.label }}</option>
+                  </select>
+                </label>
+              </li>
+            </ul>
+          </details>
+
+          <div v-if="!offer.is_partner" class="jma-link">
+            <label :for="`jma-link-${offer.id}`">Rattacher à une fiche institution de hedsvs (elle devient « Partenaire HEdS »)</label>
+            <div class="jma-link__row">
+              <input
+                :id="`jma-link-${offer.id}`"
+                v-model="linkDrafts[offer.id]"
+                type="text"
+                list="jma-partners"
+                autocomplete="off"
+                placeholder="Nom de l’institution"
+                @focus="loadPartners"
+              />
+              <button
+                type="button"
+                class="jma-button"
+                :disabled="savingId === offer.id || !partnerByName(linkDrafts[offer.id])"
+                @click="linkInstitution(offer)"
+              >
+                <i class="pi pi-link" aria-hidden="true" />Rattacher
+              </button>
+            </div>
+          </div>
+
           <label class="jma-note">
             <span>Note interne (motif d’un refus, échange avec l’institution…)</span>
             <textarea v-model="drafts[offer.id]" rows="2" maxlength="2000" />
@@ -116,6 +172,10 @@
         <h2>{{ offers.length ? 'Aucune offre dans cette vue' : 'Aucune offre pour le moment' }}</h2>
         <p>Les offres envoyées depuis le formulaire des institutions apparaîtront ici.</p>
       </div>
+
+      <datalist id="jma-partners">
+        <option v-for="partner in partners" :key="partner.id" :value="partner.name">{{ partner.locality }}</option>
+      </datalist>
     </div>
   </AdminLayout>
 </template>
@@ -124,8 +184,16 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import { useAuthStore } from '@/stores/authStore'
-import { listOffersForReview, reviewOffer } from '@/service/jobmatchingService'
 import {
+  fetchPartnerInstitutions,
+  linkOfferInstitution,
+  listOfferApplications,
+  listOffersForReview,
+  reviewOffer,
+  setApplicationStatus,
+} from '@/service/jobmatchingService'
+import {
+  APPLICATION_STATUSES,
   domainLabel,
   formatLongDate,
   offerStatusLabel,
@@ -142,6 +210,11 @@ const savingId = ref(null)
 const message = ref('')
 const failed = ref(false)
 const today = zurichToday()
+const applications = reactive({})
+const savingApplication = ref(null)
+const partners = ref([])
+const linkDrafts = reactive({})
+let partnersLoading = null
 
 // Une offre publiée dont la date limite est passée n'est plus visible : on l'affiche « échue ».
 const isExpired = (offer) => offer.deadline < today
@@ -208,6 +281,64 @@ async function save(offer, status) {
   }
 }
 
+async function loadApplications(offer) {
+  if (applications[offer.id] !== undefined) return
+  try {
+    applications[offer.id] = await listOfferApplications(offer.id)
+  } catch (error) {
+    applications[offer.id] = []
+    notify(`Impossible de charger les candidatures : ${error.message}`, true)
+  }
+}
+
+// « Retirée » est le choix de l'étudiant : l'administration ne le propose pas.
+const applicationStatusOptions = (item) =>
+  APPLICATION_STATUSES.filter((status) => status.key !== 'retiree' || item.status === 'retiree')
+
+async function updateApplication(item, status) {
+  const before = item.status
+  item.status = status
+  savingApplication.value = item.id
+  try {
+    await setApplicationStatus(item.id, status)
+    notify(`Suivi mis à jour : ${APPLICATION_STATUSES.find((entry) => entry.key === status)?.label}.`)
+  } catch (error) {
+    item.status = before
+    notify(`Enregistrement impossible : ${error.message}`, true)
+  } finally {
+    savingApplication.value = null
+  }
+}
+
+function loadPartners() {
+  if (partners.value.length || partnersLoading) return partnersLoading
+  partnersLoading = fetchPartnerInstitutions()
+    .then((rows) => { partners.value = rows })
+    .catch((error) => notify(`Liste des institutions indisponible : ${error.message}`, true))
+    .finally(() => { partnersLoading = null })
+  return partnersLoading
+}
+
+const partnerByName = (name) => {
+  const wanted = String(name || '').trim().toLowerCase()
+  return wanted ? partners.value.find((partner) => partner.name.toLowerCase() === wanted) : null
+}
+
+async function linkInstitution(offer) {
+  const partner = partnerByName(linkDrafts[offer.id])
+  if (!partner) return
+  savingId.value = offer.id
+  try {
+    Object.assign(offer, await linkOfferInstitution(offer.id, partner))
+    linkDrafts[offer.id] = ''
+    notify(`« ${offer.title} » est rattachée à ${partner.name}.`)
+  } catch (error) {
+    notify(`Rattachement impossible : ${error.message}`, true)
+  } finally {
+    savingId.value = null
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -256,7 +387,24 @@ onMounted(load)
 .jma-empty > i { color: #f3c300; font-size: 2rem; }
 .jma-empty h2 { margin: .5rem 0 0; color: #f7f9fc; font-size: 1.1rem; }
 .jma-empty p { margin: 0; font-size: .84rem; }
-.jma :is(button, a, textarea):focus-visible { outline: 3px solid #f3c300; outline-offset: 2px; }
+.jma-apps { padding: .75rem 1rem; background: #0b213f; border-radius: .7rem; }
+.jma-apps summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.jma-apps__hint { margin: 0; color: #aab8c9; font-size: .84rem; }
+.jma-apps__list { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.jma-apps__item { display: flex; flex-direction: column; gap: .5rem; padding-top: .75rem; border-top: 1px solid #294866; }
+.jma-apps__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; font-size: .88rem; }
+.jma-apps__who a { color: #f3c300; overflow-wrap: anywhere; }
+.jma-apps__when { flex-basis: 100%; color: #aab8c9; font-size: .74rem; }
+.jma-apps__message { margin: 0; color: #e6edf5; font-size: .86rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jma-apps__status { display: flex; align-items: center; gap: .6rem; font-size: .74rem; font-weight: 700; color: #aab8c9; }
+.jma-apps__status select, .jma-link input {
+  min-height: 44px; padding: 0 .7rem; color: #f7f9fc; background: #071426; border: 1px solid #294866; border-radius: .55rem;
+  font: inherit; font-size: 16px; color-scheme: dark; box-sizing: border-box;
+}
+.jma-link { display: flex; flex-direction: column; gap: .4rem; font-size: .72rem; font-weight: 700; }
+.jma-link__row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.jma-link input { flex: 1 1 220px; min-width: 0; }
+.jma :is(button, a, textarea, select, input, summary):focus-visible { outline: 3px solid #f3c300; outline-offset: 2px; }
 @media (max-width: 680px) {
   .jma { padding-inline: 0; }
   .jma-heading { align-items: stretch; flex-direction: column; }

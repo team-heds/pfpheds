@@ -1,19 +1,26 @@
-// Jobmatching : prévient l'administration par e-mail quand une institution dépose une offre.
+// Jobmatching : deux annonces par e-mail, toutes les minutes.
 //
-// Les offres arrivent par la fonction Supabase submit_jobmatching_offer (page publique, sans
+// 1. Offres à valider (administration). Les offres arrivent par la fonction Supabase submit_jobmatching_offer (page publique, sans
 // compte) avec le statut « pending ». Toutes les minutes, ce job lit les offres en attente qui
 // n'ont pas encore été annoncées, envoie un e-mail à JOBMATCHING_NOTIFY_EMAIL avec le lien vers
 // l'écran de validation, puis note notified_at. En cas d'échec d'envoi, il réessaie au cycle
 // suivant (10 essais au plus par offre).
 //
+// 2. Candidatures (institutions). Quand un étudiant postule sur la plateforme
+// (apply_jobmatching_offer), l'institution reçoit un e-mail à l'adresse de contact de l'offre,
+// avec le nom, la classe, l'e-mail et le message de l'étudiant ; « Répondre » écrit à l'étudiant.
+// La candidature reste suivie dans hedsvs (statut tenu par l'administration).
+//
 // Variables :
-//   JOBMATCHING_NOTIFY_EMAIL   destinataire(s), séparés par des virgules (obligatoire pour activer)
+//   JOBMATCHING_NOTIFY_EMAIL   destinataire(s) des offres à valider, séparés par des virgules
+//                              (sans lui, seules les candidatures sont transmises)
 //   JOBMATCHING_ADMIN_URL      lien de l'écran de validation (défaut : https://hedsvs.ch/admin/jobmatching)
 //   SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM
 
 const { logStructured, upstreamErrorContext } = require('../observability/logger')
 
 const TABLE = 'jobmatching_offers'
+const APPLICATIONS = 'jobmatching_applications'
 const INTERVAL_MS = 60 * 1000
 const MAX_ATTEMPTS = 10
 const BATCH = 20
@@ -96,6 +103,60 @@ function buildOfferNotification(offer, adminUrl) {
   return { subject, text, html }
 }
 
+function studentName(profile) {
+  const name = [profile?.forname, profile?.family_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ')
+  return name || 'Un·e étudiant·e de la HEdS'
+}
+
+/** Construit l'e-mail qui transmet une candidature à l'institution (texte et HTML). */
+function buildApplicationNotification(application, profile) {
+  const offer = application.offer || {}
+  const name = studentName(profile)
+  const facts = [
+    ['Offre', offer.title],
+    ['Étudiant·e', name],
+    ['Classe', profile?.pfp_cohort || profile?.classe],
+    ['E-mail', profile?.email]
+  ].filter(([, value]) => value)
+  const message = String(application.message || '').trim()
+
+  const subject = `Candidature jobmatching : ${name} · ${offer.title || 'votre offre'}`.slice(0, 200)
+  const intro = `${name} postule à votre offre publiée sur le jobmatching de la HEdS Valais.`
+  const reply = profile?.email
+    ? 'Pour lui répondre, répondez simplement à cet e-mail.'
+    : 'Son adresse e-mail n’est pas connue : contactez la HEdS pour lui répondre.'
+  const text = [
+    offer.contact_name ? `Bonjour ${offer.contact_name},` : 'Bonjour,',
+    '',
+    intro,
+    '',
+    ...facts.map(([label, value]) => `${label} : ${value}`),
+    ...(message ? ['', 'Message :', message] : []),
+    '',
+    reply
+  ].join('\n')
+
+  const rows = facts
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:6px 16px 6px 0;color:#57544b;white-space:nowrap">${escapeHtml(label)}</td><td style="padding:6px 0;color:#26231c">${escapeHtml(value)}</td></tr>`
+    )
+    .join('')
+  const quoted = message
+    ? `<div style="margin:0 0 20px;padding:14px 16px;background:#f7f7f5;border-left:4px solid #f3c300;border-radius:8px;color:#26231c;white-space:pre-wrap">${escapeHtml(message)}</div>`
+    : ''
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:24px;background:#f7f7f5;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">
+<div style="max-width:560px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #ebeae5;border-radius:20px">
+<div style="width:36px;height:6px;border-radius:3px;background:#f3c300;margin-bottom:18px"></div>
+<h1 style="margin:0 0 8px;font-size:22px;color:#26231c">Nouvelle candidature</h1>
+<p style="margin:0 0 18px;color:#57544b">${escapeHtml(offer.contact_name ? `Bonjour ${offer.contact_name}, ` : 'Bonjour, ')}${escapeHtml(intro)}</p>
+<table role="presentation" style="border-collapse:collapse;margin-bottom:18px">${rows}</table>
+${quoted}<p style="margin:0;color:#57544b">${escapeHtml(reply)}</p>
+</div></body></html>`
+
+  return { subject, text, html, replyTo: profile?.email || undefined }
+}
+
 function createSmtpTransport(environment = process.env) {
   if (!environment.SMTP_HOST) return null
   const nodemailer = require('nodemailer')
@@ -153,6 +214,61 @@ async function notifyPendingOffers({ client, transport, recipients, from, adminU
   return sent
 }
 
+/**
+ * Un cycle de transmission des candidatures : renvoie le nombre d'e-mails envoyés.
+ * Seules les candidatures « envoyée » d'une offre en mode plateforme partent, une seule fois.
+ */
+async function notifyNewApplications({ client, transport, from, logger = console }) {
+  const { data, error } = await client
+    .from(APPLICATIONS)
+    .select('id, user_id, message, notify_attempts, offer:jobmatching_offers(title, institution_name, contact_name, contact_email, application_mode)')
+    .eq('status', 'envoyee')
+    .is('notified_at', null)
+    .lt('notify_attempts', MAX_ATTEMPTS)
+    .order('created_at', { ascending: true })
+    .limit(BATCH)
+  if (error) throw error
+  const applications = (data || []).filter((row) => row.offer?.contact_email)
+  if (!applications.length) return 0
+
+  const userIds = [...new Set(applications.map((row) => row.user_id))]
+  const { data: profiles, error: profileError } = await client
+    .from('user_profiles')
+    .select('user_id, email, forname, family_name, pfp_cohort, classe')
+    .in('user_id', userIds)
+  if (profileError) throw profileError
+  const byUser = new Map((profiles || []).map((profile) => [profile.user_id, profile]))
+
+  let sent = 0
+  for (const application of applications) {
+    const { replyTo, ...message } = buildApplicationNotification(application, byUser.get(application.user_id))
+    try {
+      await transport.sendMail({ from, to: application.offer.contact_email, ...(replyTo ? { replyTo } : {}), ...message })
+      const { error: updateError } = await client
+        .from(APPLICATIONS)
+        .update({ notified_at: new Date().toISOString() })
+        .eq('id', application.id)
+      if (updateError) throw updateError
+      sent += 1
+    } catch (sendError) {
+      await client
+        .from(APPLICATIONS)
+        .update({ notify_attempts: (application.notify_attempts || 0) + 1 })
+        .eq('id', application.id)
+      logStructured(
+        'error',
+        upstreamErrorContext(sendError, {
+          event: 'jobmatching.application-notify-error',
+          service: 'smtp',
+          operation: 'jobmatching-application-notification'
+        }),
+        logger
+      )
+    }
+  }
+  return sent
+}
+
 /** Démarre l'annonce périodique ; ne fait rien (et le dit) si l'e-mail n'est pas configuré. */
 function startJobmatchingNotifier({
   client,
@@ -162,30 +278,38 @@ function startJobmatchingNotifier({
   intervalMs = INTERVAL_MS
 }) {
   const recipients = parseRecipients(environment.JOBMATCHING_NOTIFY_EMAIL)
-  if (!client || !transport || !recipients.length) {
-    logger.info?.('[JOBMATCHING] Annonce des offres par e-mail désactivée (SMTP_HOST ou JOBMATCHING_NOTIFY_EMAIL manquant).')
+  const from = environment.SMTP_FROM || environment.SMTP_USER || recipients[0]
+  if (!client || !transport || !from) {
+    logger.info?.('[JOBMATCHING] E-mails jobmatching désactivés (SMTP_HOST ou SMTP_FROM manquant).')
     return null
   }
-  const from = environment.SMTP_FROM || environment.SMTP_USER || recipients[0]
+  if (!recipients.length) {
+    logger.info?.('[JOBMATCHING] JOBMATCHING_NOTIFY_EMAIL manquant : seules les candidatures sont transmises.')
+  }
   const adminUrl = resolveAdminUrl(environment)
   let running = false
+
+  const guarded = async (task, operation) => {
+    try {
+      await task()
+    } catch (error) {
+      if (['42P01', '42703', 'PGRST200', 'PGRST205'].includes(error?.code)) return
+      logStructured(
+        'error',
+        upstreamErrorContext(error, { event: 'jobmatching.notify-read-error', service: 'supabase', operation }),
+        logger
+      )
+    }
+  }
 
   const run = async () => {
     if (running) return
     running = true
     try {
-      await notifyPendingOffers({ client, transport, recipients, from, adminUrl, logger })
-    } catch (error) {
-      if (['42P01', 'PGRST205'].includes(error?.code)) return
-      logStructured(
-        'error',
-        upstreamErrorContext(error, {
-          event: 'jobmatching.notify-read-error',
-          service: 'supabase',
-          operation: 'jobmatching-pending-offers'
-        }),
-        logger
-      )
+      if (recipients.length) {
+        await guarded(() => notifyPendingOffers({ client, transport, recipients, from, adminUrl, logger }), 'jobmatching-pending-offers')
+      }
+      await guarded(() => notifyNewApplications({ client, transport, from, logger }), 'jobmatching-new-applications')
     } finally {
       running = false
     }
@@ -199,8 +323,10 @@ function startJobmatchingNotifier({
 
 module.exports = {
   MAX_ATTEMPTS,
+  buildApplicationNotification,
   buildOfferNotification,
   createSmtpTransport,
+  notifyNewApplications,
   notifyPendingOffers,
   parseRecipients,
   resolveAdminUrl,

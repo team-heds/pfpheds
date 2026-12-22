@@ -263,6 +263,46 @@ begin
   exception when insufficient_privilege then v_refused := true;
   end;
   if not v_refused then raise exception 'A student must not add a favourite for someone else'; end if;
+
+  -- Espace étudiant : candidatures et favoris avec leur offre.
+  if (select count(*) from public.jobmatching_my_applications() m where m.offer_id = v_offer and m.offer_open and m.status = 'envoyee') <> 1 then
+    raise exception 'A student must see their application with its open offer';
+  end if;
+  if (select count(*) from public.jobmatching_my_favorites() f where f.offer_id = v_offer and f.title = 'Physiothérapeute 80 %') <> 1 then
+    raise exception 'A student must see their favourite with its offer';
+  end if;
+
+  -- Matching : offre écartée, critères par défaut puis enregistrés.
+  insert into public.jobmatching_dismissals (offer_id) values (v_email_offer);
+  v_refused := false;
+  begin
+    insert into public.jobmatching_dismissals (user_id, offer_id)
+    values (current_setting('heds_test.jm_admin_uid')::uuid, v_offer);
+  exception when insufficient_privilege then v_refused := true;
+  end;
+  if not v_refused then raise exception 'A student must not dismiss an offer for someone else'; end if;
+
+  if (select saved from public.jobmatching_my_preferences()) then
+    raise exception 'Preferences must not be saved before the student chooses them';
+  end if;
+  insert into public.jobmatching_preferences (cantons, languages, domains)
+  values (array['VS', 'VD'], array['fr'], array['musculo']);
+  if not (select saved and cantons = array['VS', 'VD'] from public.jobmatching_my_preferences()) then
+    raise exception 'Saved preferences must be returned';
+  end if;
+  v_refused := false;
+  begin
+    insert into public.jobmatching_preferences (domains) values (array['astrologie']);
+  exception when check_violation or unique_violation then v_refused := true;
+  end;
+  if not v_refused then raise exception 'Unknown matching criteria must be refused'; end if;
+
+  v_refused := false;
+  begin
+    perform 1 from public.jobmatching_offer_applications(v_offer);
+  exception when insufficient_privilege then v_refused := true;
+  end;
+  if not v_refused then raise exception 'A student must not list the applicants of an offer'; end if;
 end
 $student$;
 
@@ -272,6 +312,16 @@ do $admin_follow_up$
 begin
   if exists (select 1 from public.jobmatching_favorites) then
     raise exception 'Favourites stay private, even for administrators';
+  end if;
+  if exists (select 1 from public.jobmatching_dismissals) or exists (select 1 from public.jobmatching_preferences) then
+    raise exception 'Matching choices stay private, even for administrators';
+  end if;
+  if not exists (
+    select 1 from public.jobmatching_offer_applications(
+      (select o.id from public.jobmatching_offers o where o.institution_name = 'Clinique des Tests'))
+    where student_email is not null and status = 'envoyee' and notified_at is null
+  ) then
+    raise exception 'An administrator must see the applicant of an offer';
   end if;
   update public.jobmatching_applications set status = 'vue'
   where user_id = current_setting('heds_test.jm_student_uid')::uuid;
