@@ -81,8 +81,8 @@ describe('responsive navigation contract', () => {
     await mountNavbar()
     const navigation = wrapper.get('nav[aria-label="Navigation principale"]')
     const primaryLinks = navigation.findAll('.center-menu a')
-    expect(primaryLinks.map(link => link.attributes('aria-label'))).toEqual(['Accueil', 'Institutions', 'Votation', 'Carte', 'Jobmatching'])
-    expect(primaryLinks.map(link => link.attributes('href'))).toEqual(['/feed', '/institution', '/votation_pfp1b', '/map', '/jobmatching'])
+    expect(primaryLinks.map(link => link.attributes('aria-label'))).toEqual(['Accueil', 'Institutions', 'Votation', 'Carte'])
+    expect(primaryLinks.map(link => link.attributes('href'))).toEqual(['/feed', '/institution', '/votation_pfp1b', '/map'])
     expect(navigation.get('a[href="/feed"]').attributes('aria-current')).toBe('page')
     expect(navigation.get('a[href="/votation_pfp1b"]').attributes('aria-current')).toBeUndefined()
 
@@ -118,6 +118,8 @@ describe('responsive navigation contract', () => {
     stores.user.profile.role = 'admin'
     await flushPromises()
     expect(wrapper.get('.center-menu a[href="/admin"]').attributes('aria-label')).toBe('Admin')
+    // Jobmatching fermé au public (par défaut) : l'entrée n'apparaît que pour l'administration.
+    expect(wrapper.get('.center-menu a[href="/jobmatching"]').attributes('aria-label')).toBe('Jobmatching')
 
     stores.user.profile.permissions = ['academic.restricted']
     await flushPromises()

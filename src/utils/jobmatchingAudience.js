@@ -1,7 +1,8 @@
 // Qui voit les entrées du jobmatching dans la plateforme (menu, profil).
 // Les offres visent les étudiants physio ; l'administration y gère les offres.
-// La page publique /jobmatching reste ouverte à tous : ceci ne règle que la navigation.
+// Tant que le jobmatching est fermé (VITE_JOBMATCHING_OPEN), seule l'administration voit ces entrées.
 
+import { canAccessJobmatching } from '@/config/jobmatchingAccess'
 import {
   hasAdminNavigationAccess,
   isStudentProfile,
@@ -22,6 +23,8 @@ export function isSoinsInfirmiersProfile(profile) {
 
 export function canSeeJobmatching(profile) {
   if (!profile || isAcademicRestrictedProfile(profile)) return false
+  // Jobmatching fermé au public : les entrées restent pour l'administration seulement.
+  if (!canAccessJobmatching(profile)) return false
   if (hasAdminNavigationAccess(profile)) return true
   return isStudentProfile(profile) && !isSoinsInfirmiersProfile(profile)
 }
