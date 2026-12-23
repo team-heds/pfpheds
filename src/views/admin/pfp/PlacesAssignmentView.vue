@@ -1023,6 +1023,8 @@ const saveNewPlace = async () => {
         assigned_place_id: selectedNewPlace.value.PlaceId,
         assigned_place_name: placeName,
         assigned_institution_name: institutionName,
+        // Nouvelle place : les deux semaines sans contact repartent.
+        assigned_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
       .eq('id', editingAssignment.value.id)
@@ -1081,6 +1083,8 @@ const publishSingleAssignment = async (assignment) => {
       .from('student_result_vote')
       .update({ 
         status: 'published',
+        // Départ des deux semaines sans contact affichées sur le profil.
+        assigned_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
       .eq('id', assignment.id)
@@ -1294,6 +1298,8 @@ const publishAssignments = async () => {
       .from('student_result_vote')
       .update({ 
         status: 'published',
+        // Départ des deux semaines sans contact affichées sur le profil.
+        assigned_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
       .in('id', idsToPublish)

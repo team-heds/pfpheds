@@ -71,6 +71,11 @@
               }}
             </h6>
 
+            <p v-if="noContactMessage(place.assigned_at)" class="no-contact-notice" role="note">
+              <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+              <span>{{ noContactMessage(place.assigned_at) }}</span>
+            </p>
+
             <div class="stage-content">
               <div class="info-row">
                 <span class="info-label">Domaine</span>
@@ -278,6 +283,7 @@ import {
   extractStudentsPhysioFieldEntries,
   normalizePfpType
 } from '@/utils/profileStages'
+import { noContactMessage } from '@/utils/noContactNotice'
 
 const institutionsStore = useInstitutionsStore()
 const router = useRouter()
@@ -426,6 +432,7 @@ const assignedPlacesFromPublished = computed(() => {
         pfp_type: assignment.pfp_type,
         year: assignment.year,
         assigned_rank: assignment.assigned_rank,
+        assigned_at: assignment.assigned_at,
         pfp_validee: assignment.pfp_validee,
         pfp_echec: assignment.pfp_echec,
         pfp_arret: assignment.pfp_arret,
@@ -454,6 +461,7 @@ const assignedPlacesFromPublished = computed(() => {
       pfp_type: assignment.pfp_type,
       year: assignment.year,
       assigned_rank: assignment.assigned_rank,
+      assigned_at: assignment.assigned_at,
       pfp_validee: assignment.pfp_validee,
       pfp_echec: assignment.pfp_echec,
       pfp_arret: assignment.pfp_arret,
@@ -760,6 +768,7 @@ const confirmAddAssignment = async () => {
       pfp_validee: false,
       pfp_echec: false,
       pfp_arret: false,
+      assigned_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     })
@@ -982,6 +991,24 @@ const confirmDeleteAssignment = async (place) => {
   border-radius: 6px;
   padding: 0.65rem 0.75rem;
   font-size: 0.9rem;
+}
+
+.no-contact-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid #f3c300;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #713f12;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.no-contact-notice .pi {
+  margin-top: 0.15rem;
 }
 
 .empty-state {

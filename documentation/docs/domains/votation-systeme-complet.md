@@ -600,6 +600,7 @@ Quand l'admin coche une case dans `ValidationPFP.vue` :
   - Affiche les attributions depuis `student_result_vote` où `pfp_validee = false`
   - Montre : institution, domaine, critères, praticien formateur, type d'attribution
   - Bouton "Voir les détails" → page institution
+  - Note jaune « Ne pas contacter l'institution » pendant 14 jours après la publication (`assigned_at`, remis à jour à la publication et au changement de place), puis retirée automatiquement ; même note dans « Mes stages » sur mobile (`src/utils/noContactNotice.js`)
   - Admin peut supprimer une attribution ou en ajouter une
 
 - **`ResumStageUserProfile.vue`** : Historique des stages validés

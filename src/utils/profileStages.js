@@ -369,6 +369,7 @@ export function buildProgressionProfileStages({ studentResultVotes = [], physioS
       assigned_praticien_id: entry.assigned_praticien_id || null,
       assigned_praticien_2_id: entry.assigned_praticien_2_id || null,
       year: entry.year || null, startDate, endDate,
+      assignedAt: source === 'vote' ? entry.assigned_at || null : null,
       ...Object.fromEntries(PROFILE_CRITERIA_KEYS.map(key => [key, source === 'vote'
         ? parseBooleanFlag(place?.[key])
         : parseBooleanFlag(entry[key]) || parseBooleanFlag(entry[key.toLowerCase()]) || parseBooleanFlag(place?.[key])]))

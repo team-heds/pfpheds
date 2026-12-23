@@ -1042,6 +1042,8 @@ const saveAssignment = async () => {
           assigned_place_name: placeName,
           assigned_institution_name: institutionName,
           notes: 'Manuel — modifié le ' + new Date().toISOString(),
+          // Nouvelle place : les deux semaines sans contact repartent.
+          assigned_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
         .eq('id', editingRow.value._assignment_id)
@@ -1093,7 +1095,12 @@ const publishOne = async (row) => {
   try {
     const { error } = await supabase
       .from('student_result_vote')
-      .update({ status: 'published', updated_at: new Date().toISOString() })
+      .update({
+        status: 'published',
+        // Départ des deux semaines sans contact affichées sur le profil.
+        assigned_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
       .eq('id', row._assignment_id)
     if (error) throw error
     toast.add({
