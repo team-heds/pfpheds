@@ -267,9 +267,11 @@
                     optionLabel="label"
                     optionValue="value"
                     placeholder="Sélectionner un praticien"
+                    emptyMessage="Aucun praticien formateur dans cette institution"
                     class="w-full"
+                    filter
                     :loading="slotProps.data.savingPraticien"
-                    :disabled="slotProps.data.praticiens_formateurs_list?.length === 1"
+                    :disabled="slotProps.data.savingPraticien"
                     :showClear="slotProps.data.praticiens_formateurs_list?.length !== 1"
                   >
                     <template #value="slotProps">
@@ -295,26 +297,24 @@
                     optionLabel="label"
                     optionValue="value"
                     placeholder="Ajouter un 2e praticien"
+                    emptyMessage="Aucun autre praticien formateur dans cette institution"
                     aria-label="Second praticien formateur"
                     class="w-full"
                     filter
                     showClear
                     :loading="slotProps.data.savingPraticien"
+                    :disabled="slotProps.data.savingPraticien"
                   />
 
-                  <!-- Info: nombre de praticiens disponibles -->
-                  <div v-if="slotProps.data.praticiens_formateurs_list?.length === 1" class="text-xs text-green-600">
-                    <i class="pi pi-check-circle mr-1"></i>
-                    Praticien unique → auto-assigné
-                  </div>
-                  <div v-else-if="slotProps.data.praticiens_formateurs_list && slotProps.data.praticiens_formateurs_list.length > 1" class="text-xs text-500">
-                    <i class="pi pi-info-circle mr-1"></i>
-                    {{ slotProps.data.praticiens_formateurs_list.length }} praticiens configurés - sélection requise
-                  </div>
-                  <div v-else class="text-xs text-orange-500">
+                  <!-- Info: nombre de praticiens de l'institution -->
+                  <small v-if="slotProps.data.institution_praticiens.length > 0" class="text-500">
+                    {{ slotProps.data.institution_praticiens.length }}
+                    {{ slotProps.data.institution_praticiens.length > 1 ? 'praticiens' : 'praticien' }} dans cette institution
+                  </small>
+                  <small v-else class="text-orange-500">
                     <i class="pi pi-exclamation-triangle mr-1"></i>
-                    Aucun praticien configuré - sélection parmi tous
-                  </div>
+                    Aucun praticien rattaché à cette institution
+                  </small>
                 </div>
               </template>
             </Column>
@@ -523,6 +523,7 @@ import InputSwitch from 'primevue/inputswitch'
 import Textarea from 'primevue/textarea'
 import { useToast } from 'primevue/usetoast'
 import { usePlacesStore } from '@/stores/placesStore'
+import { getInstitutionPraticiens } from '@/service/institutionPraticiensService'
 import {
   ASSIGNMENT_REVIEW_STATUS,
   buildPlaceAssignmentReview,
@@ -794,16 +795,6 @@ const loadResults = async () => {
         ? praticiensFormateurs.map(p => p.mail).filter(m => m).join(', ')
         : null
 
-      // AUTO-ASSIGNATION: Si un seul praticien ET pas encore assigné → assigner automatiquement
-      let autoAssignedPraticienId = result.assigned_praticien_id
-      let needsAutoAssignment = false
-      
-      if (!result.assigned_praticien_id && praticiensFormateurs.length === 1) {
-        autoAssignedPraticienId = praticiensFormateurs[0].id
-        needsAutoAssignment = true
-        
-      }
-
       return {
         ...result,
         student_name: studentName,
@@ -816,12 +807,14 @@ const loadResults = async () => {
         praticien_formateur_mail: praticiensEmails,
         praticiens_formateurs_list: praticiensFormateurs, // Liste complète pour affichage détaillé
         praticiens_count: praticiensFormateurs.length,
-        // Praticien assigné spécifiquement (depuis la DB ou auto-assigné)
-        assigned_praticien_id: autoAssignedPraticienId,
+        // Praticiens proposés dans les listes : uniquement ceux de l'institution
+        institution_praticiens: getInstitutionPraticiens({
+          place,
+          places: allPlaces.value,
+          praticiens: allPraticiens.value
+        }),
         // Flag pour le loading du dropdown
-        savingPraticien: false,
-        // Flag pour savoir si on doit sauvegarder l'auto-assignation
-        needsAutoAssignment
+        savingPraticien: false
       }
     })
 
@@ -1339,127 +1332,87 @@ const publishAssignments = async () => {
 // GESTION DES PRATICIENS FORMATEURS
 // ============================================
 
-// Auto-assigner les praticiens lorsqu'il n'y en a qu'un seul
-const autoAssignPraticiens = async () => {
-  // Trouver toutes les assignations qui nécessitent une auto-assignation
-  const toAutoAssign = results.value.filter(r => r.needsAutoAssignment)
-  
-  if (toAutoAssign.length === 0) {
-    return
+const toPraticienOption = (praticien) => ({
+  value: praticien.id,
+  label: `${praticien.prenom || ''} ${praticien.nom || ''}`.trim() || praticien.mail || `Praticien ${praticien.id}`,
+  mail: praticien.mail
+})
+
+// Les praticiens de l'institution, plus celui déjà enregistré pour qu'il reste toujours visible.
+const buildPraticienOptions = (assignment, selectedId) => {
+  const praticiens = [...assignment.institution_praticiens]
+  if (selectedId && !praticiens.some(p => p.id === selectedId)) {
+    const selected = allPraticiens.value.find(p => p.id === selectedId)
+    if (selected) praticiens.unshift(selected)
   }
-  
+  return praticiens.map(toPraticienOption)
+}
+
+const getPraticienOptions = (assignment) => buildPraticienOptions(assignment, assignment.assigned_praticien_id)
+
+const getSecondPraticienOptions = (assignment) => (
+  buildPraticienOptions(assignment, assignment.assigned_praticien_2_id)
+    .filter(option => option.value !== assignment.assigned_praticien_id)
+)
+
+// Enregistre les deux praticiens et reprend à l'écran ce que la base a réellement gardé.
+// Les lignes du tableau sont des copies : il faut modifier `results`, pas la ligne reçue.
+const savePraticiens = async (assignment, principalId, secondId) => {
+  const updateRow = (changes) => {
+    results.value = results.value.map(row => (row.id === assignment.id ? { ...row, ...changes } : row))
+  }
+
+  updateRow({ savingPraticien: true })
   try {
-    // Sauvegarder en batch
-    const updates = toAutoAssign.map(assignment => ({
-      id: assignment.id,
-      assigned_praticien_id: assignment.assigned_praticien_id,
-      updated_at: new Date().toISOString()
-    }))
-    
-    // Mettre à jour dans Supabase (un par un pour éviter les erreurs de transaction)
-    let successCount = 0
-    for (const update of updates) {
-      const { error } = await supabase
-        .from('student_result_vote')
-        .update({ 
-          assigned_praticien_id: update.assigned_praticien_id,
-          updated_at: update.updated_at
-        })
-        .eq('id', update.id)
-      
-      if (error) {
-        console.warn(`[AUTO-ASSIGN] Erreur pour ${update.id}:`, error)
-      } else {
-        successCount++
-      }
-    }
-    
-    // Notification discrète
-    if (successCount > 0) {
-      toast.add({
-        severity: 'info',
-        summary: 'Auto-assignation',
-        detail: `${successCount} praticien(s) unique(s) assigné(s) automatiquement`,
-        life: 3000
-      })
-    }
-    
-    // Retirer les flags needsAutoAssignment
-    results.value.forEach(r => {
-      if (r.needsAutoAssignment) {
-        r.needsAutoAssignment = false
-      }
-    })
-
-    scheduleRefresh()
-  } catch (error) {
-    console.error('[AUTO-ASSIGN] Erreur lors de l\'auto-assignation:', error)
-  }
-}
-
-// Obtenir les options de praticiens pour le dropdown
-const getPraticienOptions = (assignment) => {
-  // Si la place a des praticiens configurés, les proposer en priorité
-  if (assignment.praticiens_formateurs_list && assignment.praticiens_formateurs_list.length > 0) {
-    return assignment.praticiens_formateurs_list.map(p => ({
-      value: p.id,
-      label: p.nom,
-      mail: p.mail
-    }))
-  }
-  
-  // Sinon, proposer TOUS les praticiens disponibles
-  return allPraticiens.value.map(p => ({
-    value: p.id,
-    label: `${p.prenom || ''} ${p.nom || ''}`.trim() || p.mail || `Praticien ${p.id}`,
-    mail: p.mail
-  }))
-}
-
-// Le second PF propose d'abord les autres PF de la place, sinon tous les PF.
-const getSecondPraticienOptions = (assignment) => {
-  const isOther = (option) => String(option.value) !== String(assignment.assigned_praticien_id)
-  const configured = getPraticienOptions(assignment).filter(isOther)
-  if (configured.length > 0) return configured
-  return getPraticienOptions({ ...assignment, praticiens_formateurs_list: [] }).filter(isOther)
-}
-
-const assignSecondPraticien = async (assignment, praticienId) => {
-  assignment.savingPraticien = true
-  try {
-    // Le PF principal peut être seulement pré-rempli : on l'enregistre avec le second.
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('student_result_vote')
       .update({
-        assigned_praticien_id: assignment.assigned_praticien_id,
-        assigned_praticien_2_id: praticienId || null,
+        assigned_praticien_id: principalId,
+        assigned_praticien_2_id: secondId,
         updated_at: new Date().toISOString()
       })
       .eq('id', assignment.id)
-    if (error) throw error
+      .select('assigned_praticien_id, assigned_praticien_2_id')
 
-    assignment.assigned_praticien_2_id = praticienId || null
+    if (error) throw error
+    // Sans droit d'écriture, Supabase ne renvoie pas d'erreur mais aucune ligne.
+    if (!data?.length) throw new Error('aucune ligne modifiée, vérifiez vos droits')
+
+    const [saved] = data
+    updateRow(saved)
+
+    const names = joinAssignedPraticiens(saved, getPraticienName)
     toast.add({
       severity: 'success',
-      summary: 'Second praticien',
-      detail: praticienId
-        ? `${getPraticienName(praticienId)} a été ajouté pour ${assignment.student_name}`
-        : `Second praticien retiré pour ${assignment.student_name}`,
+      summary: 'Enregistré',
+      detail: names
+        ? `${assignment.student_name} : ${names}`
+        : `Praticien retiré pour ${assignment.student_name}`,
       life: 3000
     })
-    scheduleRefresh()
   } catch (error) {
-    console.error('[ERROR] Erreur assignation second praticien:', error)
+    console.error('[ERROR] Erreur enregistrement praticiens:', error)
     toast.add({
       severity: 'error',
-      summary: 'Erreur',
-      detail: 'Impossible d\'enregistrer le second praticien: ' + error.message,
+      summary: 'Non enregistré',
+      detail: 'Impossible d\'enregistrer le praticien : ' + error.message,
       life: 5000
     })
   } finally {
-    assignment.savingPraticien = false
+    updateRow({ savingPraticien: false })
   }
 }
+
+const assignPraticien = (assignment, praticienId) => {
+  // Sans PF principal, ou s'il devient identique au second, le second est retiré.
+  const secondId = assignment.assigned_praticien_2_id
+  const keepSecond = praticienId && secondId && secondId !== praticienId
+  return savePraticiens(assignment, praticienId ?? null, keepSecond ? secondId : null)
+}
+
+const assignSecondPraticien = (assignment, praticienId) => (
+  savePraticiens(assignment, assignment.assigned_praticien_id, praticienId ?? null)
+)
 
 // Obtenir le nom d'un praticien par son ID
 const getPraticienName = (praticienId) => {
@@ -1475,63 +1428,6 @@ const getPraticienName = (praticienId) => {
   }
   
   return `Praticien ${praticienId}`
-}
-
-// Assigner un praticien formateur à une assignation
-const assignPraticien = async (assignment, praticienId) => {
-  // Sans PF principal, ou s'il devient identique au second, le second est retiré.
-  const secondPraticienId = !praticienId || String(praticienId) === String(assignment.assigned_praticien_2_id)
-    ? null
-    : assignment.assigned_praticien_2_id ?? null
-
-  // Marquer comme en cours de sauvegarde
-  assignment.savingPraticien = true
-  
-  try {
-    // Mettre à jour dans Supabase
-    const { error } = await supabase
-      .from('student_result_vote')
-      .update({ 
-        assigned_praticien_id: praticienId,
-        assigned_praticien_2_id: secondPraticienId,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', assignment.id)
-    
-    if (error) {
-      console.error('[ERROR] Erreur assignation praticien:', error)
-      throw error
-    }
-    
-    // Mettre à jour localement
-    const index = results.value.findIndex(r => r.id === assignment.id)
-    if (index !== -1) {
-      results.value[index].assigned_praticien_id = praticienId
-      results.value[index].assigned_praticien_2_id = secondPraticienId
-    }
-    
-    // Notification
-    toast.add({
-      severity: 'success',
-      summary: 'Praticien assigné',
-      detail: praticienId 
-        ? `${getPraticienName(praticienId)} a été assigné à ${assignment.student_name}`
-        : `Praticien retiré pour ${assignment.student_name}`,
-      life: 3000
-    })
-
-    scheduleRefresh()
-  } catch (error) {
-    console.error('[ERROR] Erreur lors de l\'assignation du praticien:', error)
-    toast.add({
-      severity: 'error',
-      summary: 'Erreur',
-      detail: 'Impossible d\'assigner le praticien: ' + error.message,
-      life: 5000
-    })
-  } finally {
-    assignment.savingPraticien = false
-  }
 }
 
 // Toggle PF Validé pour un étudiant

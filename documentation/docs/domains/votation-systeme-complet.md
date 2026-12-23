@@ -325,7 +325,7 @@ L'admin voit en temps réel :
 **Vue :** `PlacesAssignmentView.vue`
 
 1. L'admin peut modifier les attributions manuellement
-2. Assigner un praticien formateur
+2. Assigner un ou deux praticiens formateurs, même après une auto-assignation ; les listes ne proposent que ceux de l'institution (rattachés à l'une de ses places, ou dont la fiche mentionne l'institution)
 3. Publier les résultats → les étudiants voient leur attribution sur leur profil
 
 ---
