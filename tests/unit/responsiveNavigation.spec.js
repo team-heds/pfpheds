@@ -118,7 +118,6 @@ describe('responsive navigation contract', () => {
     stores.user.profile.role = 'admin'
     await flushPromises()
     expect(wrapper.get('.center-menu a[href="/admin"]').attributes('aria-label')).toBe('Admin')
-    // Jobmatching fermé au public (par défaut) : l'entrée n'apparaît que pour l'administration.
     // Jobmatching fermé (par défaut) : pas d'entrée dans la barre, même pour l'administration.
     expect(wrapper.find('.center-menu a[href="/jobmatching"]').exists()).toBe(false)
 
