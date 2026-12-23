@@ -95,12 +95,12 @@ describe('ouverture du jobmatching', () => {
     expect(canAccessJobmatching(admin, open)).toBe(true)
   })
 
-  it('fermé : les entrées de la plateforme restent pour l’administration seulement', () => {
+  it('fermé : aucune entrée dans la plateforme, même pour l’administration', () => {
     vi.stubEnv('VITE_JOBMATCHING_OPEN', 'false')
     try {
       expect(canSeeJobmatching(visitor)).toBe(false)
       expect(canSeeJobmatching(student)).toBe(false)
-      expect(canSeeJobmatching(admin)).toBe(true)
+      expect(canSeeJobmatching(admin)).toBe(false)
     } finally {
       vi.unstubAllEnvs()
     }
