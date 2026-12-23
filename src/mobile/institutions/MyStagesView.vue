@@ -63,6 +63,10 @@
           </span>
           <span class="m-stage__name">{{ stage.Institutionname || stage.NomPlace || 'Institution non précisée' }}</span>
           <span v-if="stage.NomPlace && stage.Institutionname" class="m-stage__place">{{ stage.NomPlace }}</span>
+          <span v-if="noContactOf(stage)" class="m-stage__notice">
+            <MIcon name="alert" />
+            <span>{{ noContactOf(stage) }}</span>
+          </span>
           <span v-if="formatStagePeriod(stage)" class="m-stage__period">
             <MIcon name="cal" />
             {{ formatStagePeriod(stage) }}
@@ -110,6 +114,7 @@ import { useKeptScroll } from '@/mobile/shell/useKeptScroll'
 import { useMobileShell } from '@/mobile/shell/useMobileShell'
 import { fetchMyStages, splitCriteria } from '@/mobile/institutions/myStagesService'
 import { formatStagePeriod, stageStatus } from '@/mobile/institutions/institutionHelpers'
+import { noContactMessage } from '@/utils/noContactNotice'
 
 const props = defineProps({ active: { type: Boolean, default: false } })
 
@@ -138,6 +143,9 @@ const userId = computed(() => {
   return id && id !== 'guest-user' ? id : null
 })
 const votationPath = computed(() => getVotationDestination(userStore.profile))
+// Rafraîchi à chaque ouverture de la vue : les stages, eux, restent en mémoire.
+const now = ref(new Date())
+const noContactOf = (stage) => (stage.status === 'en_attente' ? noContactMessage(stage.assignedAt, now.value) : '')
 const criteriaOf = (stage) => PROFILE_CRITERIA_KEYS.filter((key) => stage[key])
 
 async function load() {
@@ -174,6 +182,7 @@ function openInstitution(stage) {
 
 // Chargé à la première ouverture de la vue, puis gardé.
 watch(() => [props.active, userId.value], ([active, id]) => {
+  if (active) now.value = new Date()
   if (active && id && loadedFor.value !== id) void load()
 }, { immediate: true })
 </script>
@@ -260,6 +269,25 @@ button.m-stage:focus-visible {
 .m-stage__period :deep(.m-icon) {
   width: 15px;
   height: 15px;
+}
+.m-stage__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px solid #f3c300;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #713f12;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.m-stage__notice :deep(.m-icon) {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
 }
 .m-stage__tags {
   display: flex;

@@ -193,4 +193,17 @@ describe('VotationResultProfil', () => {
     expect(wrapper.vm.newAssignment.assigned_institution_name).toBe('Hopital Riviera')
     expect(wrapper.vm.newAssignment.praticien_formateur).toBe(900)
   })
+
+  it('avertit de ne pas contacter l institution pendant deux semaines seulement', async () => {
+    const daysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString()
+    const [assignment] = mockData.studentResultVote
+    for (const [days, visible] of [[1, true], [20, false]]) {
+      assignment.assigned_at = daysAgo(days)
+      const wrapper = mount(VotationResultProfil, { props: { userId: 'user-1' } })
+      await flushPromises()
+      expect(wrapper.find('.no-contact-notice').exists()).toBe(visible)
+      wrapper.unmount()
+    }
+    delete assignment.assigned_at
+  })
 })
