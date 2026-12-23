@@ -119,7 +119,8 @@ describe('responsive navigation contract', () => {
     await flushPromises()
     expect(wrapper.get('.center-menu a[href="/admin"]').attributes('aria-label')).toBe('Admin')
     // Jobmatching fermé au public (par défaut) : l'entrée n'apparaît que pour l'administration.
-    expect(wrapper.get('.center-menu a[href="/jobmatching"]').attributes('aria-label')).toBe('Jobmatching')
+    // Jobmatching fermé (par défaut) : pas d'entrée dans la barre, même pour l'administration.
+    expect(wrapper.find('.center-menu a[href="/jobmatching"]').exists()).toBe(false)
 
     stores.user.profile.permissions = ['academic.restricted']
     await flushPromises()
