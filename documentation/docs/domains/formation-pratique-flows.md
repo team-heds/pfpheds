@@ -60,6 +60,11 @@ sont exclus des agrégats concernés et remontés comme anomalies dans l'interfa
 et les exports. Ces anomalies ne doivent contenir que les identifiants techniques
 nécessaires au diagnostic, sans données personnelles supplémentaires.
 
+L'export Excel de `TableauRecapitulatifOffres.vue` reprend exactement le tableau
+affiché (année, classe, type PFP, affichage et recherche). Les classes proposées
+dépendent de l'année académique via `getTargetClass`. Les écarts et les totaux du
+classeur sont des formules : ils se recalculent quand le fichier est modifié.
+
 ## Flux 3 - votation prioritaire
 
 Ce flux concerne:

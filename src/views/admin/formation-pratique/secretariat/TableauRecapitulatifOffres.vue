@@ -16,7 +16,7 @@
             <i class="pi pi-briefcase text-primary text-3xl"></i>
             <div>
               <h1 class="text-2xl font-bold text-900 m-0">Récapitulatif des Offres</h1>
-              <p class="text-600 m-0 mt-1">Offres et propositions agrégées par institution — {{ selectedYear }}</p>
+              <p class="text-600 m-0 mt-1">Offres et propositions agrégées par institution — {{ selectedYearLabel }}</p>
             </div>
           </div>
           <div class="flex align-items-center gap-3 flex-wrap">
@@ -29,7 +29,11 @@
             </div>
             <div class="flex flex-column gap-1">
               <label class="font-semibold text-sm">Année :</label>
-              <Dropdown ariaLabel="Année" :options="years" v-model="selectedYear" class="w-full md:w-6rem" />
+              <Dropdown ariaLabel="Année" :options="yearOptions" optionLabel="label" optionValue="value" v-model="selectedYear" class="w-full md:w-9rem" />
+            </div>
+            <div class="flex flex-column gap-1">
+              <label class="font-semibold text-sm">Classe :</label>
+              <Dropdown ariaLabel="Classe" :options="classOptions" optionLabel="label" optionValue="value" v-model="selectedClass" class="w-full md:w-12rem" />
             </div>
             <div class="flex flex-column gap-1">
               <label class="font-semibold text-sm">Type PFP :</label>
@@ -42,7 +46,7 @@
             <div class="flex flex-column gap-1">
               <label class="font-semibold text-sm">&nbsp;</label>
               <div class="flex gap-2">
-                <Button icon="pi pi-download" label="Export" outlined class="p-button-sm" @click="exportCSV" />
+                <Button icon="pi pi-file-excel" label="Excel" severity="success" outlined class="p-button-sm" :loading="exporting" :disabled="placesStore.loading || !filteredInstitutions.length" @click="exportExcel" />
                 <Button aria-label="Rafraîchir" icon="pi pi-refresh" outlined class="p-button-sm" @click="refreshPlaces" v-tooltip="'Rafraîchir'" :loading="placesStore.loading" />
               </div>
             </div>
@@ -116,7 +120,7 @@
 
       <!-- Statistiques PFP avec barres de progression -->
       <div class="flex gap-2 mb-3 flex-wrap">
-        <div v-for="pfp in pfpStatsList" :key="pfp.key" class="flex-1 min-w-0">
+        <div v-for="pfp in visiblePfpStats" :key="pfp.key" class="flex-1 min-w-0">
           <div class="surface-card p-3 border-round shadow-2 pfp-stat-card" :style="{ borderTop: `3px solid ${pfp.color}` }">
             <div class="flex align-items-center justify-content-between mb-2">
               <span class="font-bold text-800 text-sm">{{ pfp.key }}</span>
@@ -271,42 +275,66 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import AdminLayout from '@/components/admin/layouts/AdminLayout.vue'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import InputText from 'primevue/inputtext'
 import Dropdown from 'primevue/dropdown'
+import { useToast } from 'primevue/usetoast'
 import { usePlacesStore } from '@/stores/placesStore'
 import { useInstitutionsStore } from '@/stores/institutionsStore'
 import { getReconciliationMetric, reconcileOfferProposals } from '@/service/offerProposalMatchingService'
+import { currentAcademicYear, formatAcademicYear, getTargetClass } from '@/domain/pfp/academicPeriod'
+import { createOffersRecapWorkbook } from '@/utils/offersRecapExcelExport'
 
 const placesStore = usePlacesStore()
 const institutionsStore = useInstitutionsStore()
 
-const selectedYear = ref('2026')
-const years = ref(['2025', '2026'])
+const toast = useToast()
+
+const allPfpTypes = ['PFP1A', 'PFP1B', 'PFP2', 'PFP3', 'PFP4']
+
+const years = ['2025', '2026', '2027', '2028']
+const yearOptions = years.map(year => ({ label: formatAcademicYear(year), value: year }))
+const selectedYear = ref(years.includes(currentAcademicYear()) ? currentAcademicYear() : years.at(-1))
+const selectedYearLabel = computed(() => formatAcademicYear(selectedYear.value))
+
+const selectedClass = ref('all')
 const selectedPFP = ref('all')
 const searchText = ref('')
 const filterDisplay = ref('all')
+const exporting = ref(false)
 
-const pfpOptions = [
+// Une classe change de PFP chaque année : les choix dépendent de l'année sélectionnée.
+const classOptions = computed(() => [
+  { label: 'Toutes les classes', value: 'all' },
+  ...[['PFP1A', '1ère année'], ['PFP2', '2ème année'], ['PFP3', '3ème année']].map(([pfp, level]) => {
+    const targetClass = getTargetClass(selectedYear.value, pfp)
+    return { label: `${targetClass} (${level})`, value: targetClass }
+  })
+])
+
+const classPfpTypes = computed(() => selectedClass.value === 'all'
+  ? allPfpTypes
+  : allPfpTypes.filter(pfp => getTargetClass(selectedYear.value, pfp) === selectedClass.value))
+
+const pfpOptions = computed(() => [
   { label: 'Tous les PFP', value: 'all' },
-  { label: 'PFP1A', value: 'PFP1A' },
-  { label: 'PFP1B', value: 'PFP1B' },
-  { label: 'PFP2', value: 'PFP2' },
-  { label: 'PFP3', value: 'PFP3' },
-  { label: 'PFP4', value: 'PFP4' }
-]
+  ...classPfpTypes.value.map(pfp => ({ label: pfp, value: pfp }))
+])
+
+watch([selectedYear, selectedClass], () => {
+  if (!classOptions.value.some(option => option.value === selectedClass.value)) selectedClass.value = 'all'
+  if (!pfpOptions.value.some(option => option.value === selectedPFP.value)) selectedPFP.value = 'all'
+}, { flush: 'sync' })
 
 const displayOptions = [
   { label: 'Toutes les institutions', value: 'all' },
   { label: 'Avec proposition', value: 'with_proposals' },
   { label: 'Sans proposition', value: 'no_proposals' }
 ]
-
-const allPfpTypes = ['PFP1A', 'PFP1B', 'PFP2', 'PFP3', 'PFP4']
 
 const pfpStatsList = [
   { key: 'PFP1A', color: '#8B5CF6' },
@@ -317,33 +345,35 @@ const pfpStatsList = [
 ]
 
 const visiblePfpTypes = computed(() => {
-  if (selectedPFP.value === 'all') return allPfpTypes
+  if (selectedPFP.value === 'all') return classPfpTypes.value
   return [selectedPFP.value]
 })
+
+const visiblePfpStats = computed(() => pfpStatsList.filter(pfp => visiblePfpTypes.value.includes(pfp.key)))
 
 const placesData = computed(() => placesStore.places || [])
 
 const reconciliation = computed(() => reconcileOfferProposals({
   institutions: institutionsStore.institutions || [],
   places: placesData.value,
-  years: years.value,
-  pfpTypes: allPfpTypes
+  years: [selectedYear.value],
+  pfpTypes: visiblePfpTypes.value
 }))
 
 const metricFor = (institution, pfp, year = selectedYear.value) =>
   getReconciliationMetric(institution, year, pfp)
 
-const hasOffers = institution => allPfpTypes.some(pfp => metricFor(institution, pfp).hasOffer)
-const hasProposals = institution => allPfpTypes.some(pfp => metricFor(institution, pfp).hasProposal)
+const hasOffers = institution => visiblePfpTypes.value.some(pfp => metricFor(institution, pfp).hasOffer)
+const hasProposals = institution => visiblePfpTypes.value.some(pfp => metricFor(institution, pfp).hasProposal)
 
 const stats = computed(() => {
-  const institutions = reconciliation.value.institutions
+  const institutions = filteredInstitutions.value
   const year = selectedYear.value
 
   const institutionsWithOffers = institutions.filter(institution => hasOffers(institution)).length
 
   const pfpStats = {}
-  allPfpTypes.forEach(pfp => {
+  visiblePfpTypes.value.forEach(pfp => {
     pfpStats[pfp] = {
       propositions: institutions.reduce((total, institution) => total + metricFor(institution, pfp, year).proposals, 0),
       offres: institutions.reduce((total, institution) => total + metricFor(institution, pfp, year).offers, 0)
@@ -352,7 +382,7 @@ const stats = computed(() => {
 
   const totalOffers = Object.values(pfpStats).reduce((s, p) => s + p.offres, 0)
   return {
-    total: reconciliation.value.totals.places,
+    total: institutions.reduce((total, institution) => total + institution.placeCount, 0),
     actives: institutionsWithOffers,
     totalOffers,
     institutions: institutions.length,
@@ -406,7 +436,7 @@ const getOffreValue = (institution, pfpType) => metricFor(institution, pfpType).
 const getPropositionValue = (institution, pfpType) => metricFor(institution, pfpType).proposals || '-'
 
 const getTotalAnalysisValue = (institution) => {
-  const result = allPfpTypes.reduce((total, pfp) => total + metricFor(institution, pfp).difference, 0)
+  const result = visiblePfpTypes.value.reduce((total, pfp) => total + metricFor(institution, pfp).difference, 0)
   return result === 0 ? '0' : (result > 0 ? `+${result}` : result.toString())
 }
 
@@ -439,40 +469,58 @@ const getTotalBadgeClass = (value) => {
   return 'total-under'
 }
 
-const exportCSV = () => {
-  const pfps = visiblePfpTypes.value
-  const headers = [
-    'Institution', 'Nombre de sites / places',
-    ...pfps.flatMap(p => [`Offre ${p}`, `Proposition ${p}`, `Analyse ${p}`]),
-    'Analyse Total'
-  ]
-  const rows = filteredInstitutions.value.map(institution => [
-    institution.institutionName || '',
-    institution.placeCount,
-    ...pfps.flatMap(p => [
-      metricFor(institution, p).offers,
-      metricFor(institution, p).proposals,
-      getAssignmentAnalysis(institution, p).display
-    ]),
-    getTotalAnalysisValue(institution)
-  ])
-  if (reconciliation.value.anomalies.length) {
-    rows.push([], ['ANOMALIES'])
-    reconciliation.value.anomalies.forEach(anomaly => rows.push([
-      anomaly.type,
-      anomaly.institutionId || '',
-      anomaly.placeId || '',
-      anomaly.field || ''
-    ]))
+const activeFilterLabels = computed(() => {
+  const labels = []
+  if (selectedClass.value !== 'all') labels.push(`classe ${selectedClass.value}`)
+  if (selectedPFP.value !== 'all') labels.push(selectedPFP.value)
+  if (filterDisplay.value !== 'all') {
+    labels.push(displayOptions.find(option => option.value === filterDisplay.value).label.toLowerCase())
   }
-  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n')
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `recap-offres-${selectedYear.value}-${new Date().toISOString().slice(0, 10)}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
+  if (searchText.value.trim()) labels.push(`recherche « ${searchText.value.trim()} »`)
+  return labels
+})
+
+const exportExcel = async () => {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const { default: ExcelJS } = await import('exceljs')
+    const workbook = createOffersRecapWorkbook(ExcelJS, {
+      rows: filteredInstitutions.value.map(({ institutionName, placeCount, metrics }) => ({
+        institutionName,
+        placeCount,
+        metrics: metrics[selectedYear.value]
+      })),
+      pfps: visiblePfpTypes.value.map(pfp => ({ pfp, targetClass: getTargetClass(selectedYear.value, pfp) })),
+      yearLabel: selectedYearLabel.value,
+      filterLabels: activeFilterLabels.value,
+      anomalies: reconciliation.value.anomalies
+    })
+    const buffer = await workbook.xlsx.writeBuffer()
+    const url = URL.createObjectURL(new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = [
+      'recap-offres',
+      selectedYearLabel.value,
+      ...[selectedClass.value, selectedPFP.value].filter(value => value !== 'all'),
+      new Date().toISOString().slice(0, 10)
+    ].join('-') + '.xlsx'
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    console.error('Erreur lors de l’export Excel du récapitulatif des offres :', error)
+    toast.add({
+      severity: 'error',
+      summary: 'Export impossible',
+      detail: 'Le fichier Excel n’a pas pu être créé. Réessayez.',
+      life: 5000
+    })
+  } finally {
+    exporting.value = false
+  }
 }
 
 const refreshPlaces = async () => {
